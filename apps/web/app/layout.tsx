@@ -18,7 +18,7 @@ import "./globals.css";
 // headings, Montserrat for everything else.
 const cormorant = Cormorant_Garamond({
   subsets: ["latin"],
-  weight: "600",
+  style: ["normal", "italic"],
   variable: "--font-cormorant",
   display: "swap",
 });

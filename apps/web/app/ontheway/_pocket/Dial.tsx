@@ -148,8 +148,9 @@ export function Dial({
         })}
         <g
           fill="#2F5D98"
-          fontSize="17"
-          fontWeight="700"
+          fontSize="16"
+          fontWeight="500"
+          letterSpacing="1"
           textAnchor="middle"
           dominantBaseline="central"
         >

@@ -1,4 +1,4 @@
-import { defineConfig, env } from "prisma/config";
+import { defineConfig } from "prisma/config";
 
 // Prisma 7's config-loading doesn't reliably auto-load this package's local
 // .env before evaluating this file, so load it explicitly (Node's built-in
@@ -22,6 +22,8 @@ export default defineConfig({
     // locks Migrate needs, so the CLI uses the direct, non-pooled URL
     // instead. Runtime queries use the pooled DATABASE_URL via the
     // @prisma/adapter-pg driver adapter, see src/client.ts.
-    url: env("DIRECT_URL"),
+    // Builds only generate the client, which needs no database, so it may be
+    // missing there.
+    url: process.env.DIRECT_URL ?? "",
   },
 });
