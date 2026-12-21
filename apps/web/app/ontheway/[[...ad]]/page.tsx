@@ -1,8 +1,6 @@
 import { AD_VERSIONS, DEFAULT_HEADLINE, adVersionOf } from "@palmpocket/core";
 import type { Metadata } from "next";
-import { preload } from "react-dom";
-import { PRINT_SRC } from "../_tear/Sachet";
-import { TearPage } from "../_tear/TearPage";
+import { PocketPage } from "../_pocket/PocketPage";
 
 // The coming soon page. Visitors never see this address: while the site is in
 // WAITLIST mode, proxy.ts shows it at "/", and "/?for=gym" shows the gym ad's
@@ -19,7 +17,7 @@ export function generateStaticParams() {
 
 const title = "Palm & Pocket | Coming soon";
 const description =
-  "Skincare for out and about. A cool spearmint face wipe, one to a sachet. Be the first to know when it’s out.";
+  "Skincare for out and about: the commute, the gym, the flight, the long day out. Be the first to know when we launch.";
 
 export const metadata: Metadata = {
   title: { absolute: title },
@@ -41,9 +39,8 @@ export default async function ComingSoonPage({
   params: Promise<{ ad?: string[] }>;
 }) {
   const version = adVersionOf((await params).ad?.[0]);
-  preload(PRINT_SRC, { as: "image", fetchPriority: "high" });
   return (
-    <TearPage
+    <PocketPage
       headline={version ? AD_VERSIONS[version].headline : DEFAULT_HEADLINE}
       adVersion={version}
     />

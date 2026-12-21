@@ -25,5 +25,7 @@
 
 ## Decided
 
-- 2026-12-21: no Shopify. Coming soon page is the "Tear here" sachet. Site blue is the brand book's `#2F5D98`; the printed
-  sachet keeps its own blue. Signup asks for a mobile number only.
+- 2026-12-21: no Shopify. Site blue is the brand book's `#2F5D98`; the printed sachet keeps its own blue. Signup asks for a
+  mobile number only.
+- 2026-12-21 (client): the coming soon page is about the brand, not the first product. The sachet was replaced by "the hours
+  in between": a 24-hour dial with AM and PM lit, sitting in a denim pocket.

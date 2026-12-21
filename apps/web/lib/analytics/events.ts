@@ -23,8 +23,10 @@ export interface AnalyticsEvents {
   cookie_choice: { choice: "accepted" | "declined" };
 
   // Coming soon page.
-  /** The sachet was opened, by swiping or with "Open it for me". */
-  sachet_torn: { by: "swipe" | "button"; ms: number };
+  /** First touch of the coming soon dial. */
+  day_turned: Record<string, never>;
+  /** The signup card came up, from the end of the day or the button. */
+  launch_card_opened: { by: "dial" | "button"; ms: number };
   /** Answered "Where would you reach for it most?". */
   launch_moment: { moment: string };
 

@@ -50,7 +50,7 @@ const PRIVACY: DefaultLegalPage = {
     },
     {
       heading: "Cookies and ads",
-      body: "- We keep a cookie that remembers your cookie choice.\n- Advertising cookies from Meta (Facebook and Instagram) help us measure our ads. They are on unless you choose Decline in the cookie bar.\nUnless you decline, Meta learns that you visited, whether you opened the sachet and whether you joined, along with a scrambled (hashed) copy of your mobile number when you join. We send this from your browser and from our own servers.\nOur visitor statistics (PostHog) do not use cookies.\nYou can change your choice at any time with the link at the end of this page.",
+      body: "- We keep a cookie that remembers your cookie choice.\n- Advertising cookies from Meta (Facebook and Instagram) help us measure our ads. They are on unless you choose Decline in the cookie bar.\nUnless you decline, Meta learns that you visited, whether you opened the card and whether you joined, along with a scrambled (hashed) copy of your mobile number when you join. We send this from your browser and from our own servers.\nOur visitor statistics (PostHog) do not use cookies.\nYou can change your choice at any time with the link at the end of this page.",
     },
     {
       heading: "Who we share it with",

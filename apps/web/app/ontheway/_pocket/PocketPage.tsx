@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import type { AdVersionKey } from "@palmpocket/core";
 import { HoneypotInput } from "@/_components/HoneypotInput";
 import { getFirstTouch } from "../../../lib/analytics/attribution";
 import {
@@ -12,9 +14,10 @@ import {
 import { track } from "../../../lib/analytics/track";
 import { useFormTracking } from "../../../lib/analytics/useFormTracking";
 import { HONEYPOT_FIELD } from "../../../lib/honeypot";
-import { Sachet, SachetBack } from "./Sachet";
-import { startTear } from "./tearEngine";
-import css from "./tear.module.css";
+import { Dial } from "./Dial";
+import { PocketFront } from "./Pocket";
+import { AD_HOUR, DAY_END, DAY_START } from "./day";
+import css from "./pocket.module.css";
 
 const FIELDS = ["phone"] as const;
 
@@ -36,129 +39,160 @@ const ERRORS: Record<string, string> = {
 
 type Joined = { id: string | null };
 
-export function TearPage({
+export function PocketPage({
   headline,
   adVersion,
 }: {
   headline: string;
-  adVersion: string | null;
+  adVersion: AdVersionKey | null;
 }) {
-  const stage = useRef<HTMLElement>(null);
-  const slot = useRef<HTMLDivElement>(null);
-  const shade = useRef<HTMLDivElement>(null);
-  const back = useRef<HTMLDivElement>(null);
   const front = useRef<HTMLDivElement>(null);
-  const wipe = useRef<HTMLElement>(null);
-  const flap = useRef<HTMLDivElement>(null);
-  const canvas = useRef<HTMLCanvasElement>(null);
+  const note = useRef<HTMLDivElement>(null);
+  const card = useRef<HTMLElement>(null);
+  const inside = useRef<HTMLDivElement>(null);
   const hello = useRef<HTMLHeadingElement>(null);
-  const engine = useRef<ReturnType<typeof startTear> | null>(null);
-
-  const [pulling, setPulling] = useState(false);
-  const [risen, setRisen] = useState(false);
+  const intro = useRef(0);
+  const started = useRef(0);
+  const turned = useRef(false);
+  const opening = useRef(false);
+  const [hour, setHour] = useState<number>(DAY_START);
   const [open, setOpen] = useState(false);
   const [joined, setJoined] = useState<Joined | null>(null);
 
+  // On arrival the hand moves to the ad's moment by itself, which also shows
+  // that it can be dragged.
   useEffect(() => {
-    const started = performance.now();
-    engine.current = startTear(
+    started.current = performance.now();
+    const to = AD_HOUR[adVersion ?? "none"];
+    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const wait = started.current + 800;
+    const step = (now: number) => {
+      const t = calm ? 1 : Math.min(Math.max((now - wait) / 1500, 0), 1);
+      const eased = t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2;
+      setHour(DAY_START + (to - DAY_START) * eased);
+      if (t < 1) intro.current = requestAnimationFrame(step);
+    };
+    intro.current = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(intro.current);
+  }, [adVersion]);
+
+  function turn(to: number) {
+    if (opening.current) return;
+    cancelAnimationFrame(intro.current);
+    if (!turned.current) {
+      turned.current = true;
+      track("day_turned", {});
+    }
+    setHour(to);
+  }
+
+  /** The end of the day brings the card up. Anywhere else, nothing happens. */
+  function letGo() {
+    if (hour < DAY_END - 0.6 || opening.current) return;
+    setHour(DAY_END);
+    void bringUp("dial");
+  }
+
+  async function bringUp(by: "dial" | "button") {
+    if (opening.current) return;
+    opening.current = true;
+    cancelAnimationFrame(intro.current);
+    track("launch_card_opened", {
+      by,
+      ms: Math.round(performance.now() - started.current),
+    });
+    metaTrackCustom("LaunchCardOpened");
+    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // Far enough for the note's foot to clear the mouth of the pocket.
+    const lift =
+      note.current!.getBoundingClientRect().bottom -
+      front.current!.getBoundingClientRect().top +
+      4;
+    const rise = note.current!.animate(
+      [
+        { transform: "none" },
+        { transform: `translateY(${-lift}px) rotate(-1.5deg)` },
+      ],
       {
-        stage: stage.current!,
-        slot: slot.current!,
-        shade: shade.current!,
-        back: back.current!,
-        front: front.current!,
-        wipe: wipe.current!,
-        flap: flap.current!,
-        canvas: canvas.current!,
-      },
-      {
-        onPull: setPulling,
-        onTorn: (by) => {
-          track("sachet_torn", {
-            by,
-            ms: Math.round(performance.now() - started),
-          });
-          metaTrackCustom("SachetOpened");
-        },
-        onRise: () => setRisen(true),
-        onOpen: () => {
-          setOpen(true);
-          hello.current?.focus({ preventScroll: true });
-        },
+        duration: calm ? 0 : 620,
+        delay: by === "dial" && !calm ? 500 : 0,
+        easing: "cubic-bezier(.45,0,.25,1)",
+        fill: "forwards",
       },
     );
-    // The styles wait for this before showing the torn pieces. Set straight on
-    // the page, so nothing has to draw twice.
-    stage.current!.toggleAttribute("data-ready", true);
-    return () => engine.current?.stop();
-  }, []);
+    await rise.finished;
+    const small = note.current!.getBoundingClientRect();
+    flushSync(() => setOpen(true));
+
+    // The note opens out into the full card, starting from where it was.
+    const big = card.current!.getBoundingClientRect();
+    if (!calm) {
+      card.current!.animate(
+        [
+          {
+            transformOrigin: "0 0",
+            transform: `translate(${small.left - big.left}px, ${small.top - big.top}px) scale(${small.width / big.width}, ${small.height / big.height})`,
+          },
+          { transformOrigin: "0 0", transform: "none" },
+        ],
+        { duration: 560, easing: "cubic-bezier(.2,.8,.25,1)" },
+      );
+      inside.current!.animate([{ opacity: 0 }, { opacity: 1 }], {
+        duration: 300,
+        delay: 260,
+        fill: "backwards",
+      });
+    }
+    hello.current?.focus({ preventScroll: true });
+  }
 
   return (
-    <main
-      ref={stage}
-      className={css.stage}
-      data-pulling={pulling || risen || undefined}
-      data-risen={risen || undefined}
-      data-joined={joined ? true : undefined}
-    >
-      <div className={css.slope} />
-      <div className={css.cover}>
+    <main className={css.stage} data-open={open || undefined}>
+      <div className={css.cover} inert={open}>
         <div className={css.copy}>
           <h1>{headline}</h1>
-          <p>{open ? "Coming soon." : "Coming soon. Tear to open."}</p>
+          <p>Coming soon. Drag through your day.</p>
         </div>
-        <div ref={slot} className={css.slot}>
-          <Sachet id="sachet-first" whole />
+        <div className={css.scene}>
+          <Dial hour={hour} onTurn={turn} onLetGo={letGo} />
+          <div ref={note} className={css.note} aria-hidden />
+          <div ref={front} className={css.front}>
+            <PocketFront />
+            <button
+              type="button"
+              className={css.tell}
+              onClick={() => void bringUp("button")}
+            >
+              Tell me when you launch
+            </button>
+          </div>
         </div>
-        <button
-          type="button"
-          className={css.openForMe}
-          onClick={() => engine.current?.open()}
-        >
-          Open it for me
-        </button>
       </div>
 
-      <div ref={shade} className={css.shade} />
-      <div ref={back} className={css.back}>
-        <SachetBack />
-      </div>
-      <section
-        ref={wipe}
-        className={css.wipe}
-        inert={!open}
-        aria-label="Join the launch list"
-      >
-        <div ref={flap} className={css.flap}>
-          <div className={css.cloth}>
-            <h2 ref={hello} tabIndex={-1}>
-              Made for the hours in between.
-            </h2>
-            <p>
-              A cool spearmint face wipe, one to a sachet. For after the
-              commute, the workout or the flight.
-            </p>
+      <div className={css.over} inert={!open}>
+        <section
+          ref={card}
+          className={css.card}
+          aria-label="Join the launch list"
+        >
+          <div ref={inside}>
+            {joined ? (
+              <Thanks id={joined.id} />
+            ) : (
+              <>
+                <h2 ref={hello} tabIndex={-1}>
+                  Skincare that comes with you.
+                </h2>
+                <p className={css.about}>
+                  Your routine covers morning and night. We’re making care for
+                  the hours in between, and the first of it is on the way.
+                </p>
+                <JoinForm adVersion={adVersion} onJoined={setJoined} />
+              </>
+            )}
           </div>
-          <i className={css.cloth} />
-        </div>
-        <div className={`${css.main} ${css.cloth}`}>
-          {joined ? (
-            <Thanks id={joined.id} />
-          ) : (
-            <JoinForm adVersion={adVersion} onJoined={setJoined} />
-          )}
-        </div>
-      </section>
-      <div
-        ref={front}
-        className={css.front}
-        role="img"
-        aria-label="Palm & Pocket refreshing face wipes with spearmint"
-      >
-        <Sachet id="sachet-front" />
+        </section>
       </div>
-      <canvas ref={canvas} className={css.canvas} aria-hidden />
     </main>
   );
 }
@@ -167,7 +201,7 @@ function JoinForm({
   adVersion,
   onJoined,
 }: {
-  adVersion: string | null;
+  adVersion: AdVersionKey | null;
   onJoined: (joined: Joined) => void;
 }) {
   const [phone, setPhone] = useState("");
@@ -232,7 +266,7 @@ function JoinForm({
   return (
     <form onSubmit={(e) => void submit(e)} noValidate>
       <HoneypotInput />
-      <label htmlFor="launch-phone">Hear first when it’s out</label>
+      <label htmlFor="launch-phone">Hear first when we launch</label>
       <div className={css.phone}>
         <span aria-hidden>+91</span>
         <input
@@ -299,7 +333,7 @@ function Thanks({ id }: Joined) {
         <h3 ref={title} tabIndex={-1}>
           You’re already on the list.
         </h3>
-        <p>We’ll message you when it’s out.</p>
+        <p>We’ll message you when we launch.</p>
       </>
     );
   return (
@@ -309,8 +343,8 @@ function Thanks({ id }: Joined) {
       </h3>
       <p aria-live="polite">
         {moment
-          ? "Good to know. We’ll message you when it’s out."
-          : "Where would you reach for it most?"}
+          ? "Good to know. We’ll message you when we launch."
+          : "Where do you need skincare most?"}
       </p>
       <div className={css.chips}>
         {MOMENTS.map((m) => (

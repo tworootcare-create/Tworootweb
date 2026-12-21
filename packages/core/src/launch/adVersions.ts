@@ -8,20 +8,20 @@ export interface AdVersion {
   headline: string;
 }
 
-export const DEFAULT_HEADLINE = "Skincare that leaves home with you.";
+export const DEFAULT_HEADLINE = "Skincare for the hours in between.";
 
 export const AD_VERSIONS = {
   commute: {
     label: "Commute",
-    headline: "The metro was packed. Your bag has this.",
+    headline: "An hour each way. None of it near a sink.",
   },
   gym: {
     label: "Gym",
-    headline: "Workout done. Shower’s a while away.",
+    headline: "Workout done. Your skincare’s at home.",
   },
   flight: {
     label: "Flight",
-    headline: "Six hours in the air. One small sachet.",
+    headline: "Six hours in the air. Your skincare’s in the hold.",
   },
 } as const satisfies Record<string, AdVersion>;
 

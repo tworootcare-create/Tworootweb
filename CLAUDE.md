@@ -5,7 +5,7 @@ Read this before touching anything in this repo. If a one-off instruction in cha
 ## What this project is
 
 Website and admin for **Palm & Pocket** (business: Tworoot Care, Jaipur), pocket-size skincare wipes for life on the move.
-Right now the public sees one page: the "Tear here" coming soon page, which collects mobile numbers for launch. Ads send
+Right now the public sees one page: a coming soon page (a 24-hour dial in a denim pocket) that collects mobile numbers for launch. Ads send
 people to it. The shop (cart, checkout, orders, returns) is in the code but hidden, and still needs its own design.
 
 ## Ground rules
@@ -57,6 +57,7 @@ docs/          ARCHITECTURE, DATABASE_SCHEMA, OPEN_DECISIONS
 ## Coming soon page rules
 
 - Site mode `WAITLIST` in `SiteSetting` keeps the shop hidden. Changing it is the owner's call.
+- The page is about the whole brand, never one product (client, 2026-12-21).
 - The page must stay prebuilt (no per-visit database reads) and light: ads send phones on slow networks.
 - Never delay the Meta pixel script: ad landing page views drop at once if it loads late.
 - Every page view, signup and custom event goes through the helpers in `apps/web/lib/analytics`. Never send a phone number to

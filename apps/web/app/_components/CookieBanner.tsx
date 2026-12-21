@@ -13,7 +13,7 @@ import { track } from "../../lib/analytics/track";
 /**
  * Cookie choice bar, fixed at the bottom until the visitor chooses. The Meta
  * pixel is on unless they tap "Decline". Its height goes into --cookie-bar so
- * the coming soon page can fit the sachet above it.
+ * the coming soon page can fit the pocket above it.
  */
 export function CookieBanner() {
   const [open, setOpen] = useState(false);
