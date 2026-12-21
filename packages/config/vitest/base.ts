@@ -17,8 +17,9 @@ export const baseVitestConfig: { test: TestUserConfig } = {
     passWithNoTests: false,
     restoreMocks: true,
     // The dev DB is about 0.4s per query from a laptop, so a test that reads
-    // real data needs far more than vitest's 5s default. Unit runs (no
-    // database) keep the default so a hung test still fails fast.
-    testTimeout: process.env.DATABASE_URL ? 60000 : 5000,
+    // real data needs far more than vitest's 5s default. Unit runs get 20s:
+    // a busy machine (the pre-push check runs every package at once) can
+    // take over 5s just to load a page's code.
+    testTimeout: process.env.DATABASE_URL ? 60000 : 20000,
   },
 };

@@ -8,6 +8,9 @@ type Window = Parameters<typeof Ratelimit.slidingWindow>[1];
  * core (OTP, waitlist, staff login) goes through this so the env-var handling
  * and the "no Redis configured" behaviour live in one place.
  *
+ * Vercel's Upstash integration names them KV_REST_API_URL/_TOKEN, so those
+ * work too.
+ *
  * With UPSTASH_REDIS_REST_URL/_TOKEN unset:
  * - default: `check()` allows the request (logged once). Used for low-risk
  *   public forms like the waitlist.
@@ -28,8 +31,10 @@ export function createLazyLimiter(options: {
   function get(): Ratelimit | null {
     if (limiter !== undefined) return limiter;
 
-    const url = process.env.UPSTASH_REDIS_REST_URL;
-    const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+    const url =
+      process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;
+    const token =
+      process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
     if (!url || !token) {
       console.warn(
         `[${options.prefix}] UPSTASH_REDIS_REST_URL/UPSTASH_REDIS_REST_TOKEN not set, rate limiting is not active.`,
