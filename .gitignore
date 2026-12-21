@@ -14,5 +14,5 @@ build/
 e2e/.results
 e2e/shots
 # Local database and brand source files (confidential, not for the repo)
-.localdb/
-brand/
+/.localdb/
+/brand/
