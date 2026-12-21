@@ -1,0 +1,411 @@
+@import "tailwindcss";
+@import "@palmpocket/config/tailwind/base.css";
+
+/* "I want in!" on /waitlist jumps to the form via a plain #hash href (see
+   HoverLink in waitlist/page.tsx), CSS smooth-scroll, not a JS handler, so
+   it works the same for that and any future same-page anchor without
+   needing a client component just to intercept the click. Gated behind
+   prefers-reduced-motion so it doesn't override that preference. */
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+/*
+ * Fluid root unit: 1rem tracks viewport width so the whole UI scales
+ * proportionally instead of snapping between two fixed layouts. All sizes in
+ * this app are rem (never raw px, except 1px hairlines).
+ *   Desktop (>= 768): 1440px frame = 16px root, so 1440 matches Figma exactly.
+ *     Scales down to 768, holds at 16px from 1440 up (content is capped by
+ *     max-w-[90rem] and centered beyond that, section backgrounds stay
+ *     full width). Raise the 16px cap to scale up on very large screens.
+ *   Mobile (< 768): 390px frame = 16px root, bounded so big phones and
+ *     landscape do not balloon and 320 phones do not overflow.
+ * The `desk` breakpoint is the single mobile/desktop switch. Tailwind's
+ * breakpoint media queries are rem-based but resolved against the browser
+ * default font size, so they are not affected by this html font-size.
+ */
+html {
+  font-size: clamp(13px, 4.1vw, 18px);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+@media (min-width: 48rem) {
+  html {
+    font-size: min(calc(100vw / 90), 16px);
+  }
+}
+body {
+  overflow-x: clip;
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* iOS Safari zooms the page when a focused field's text is under 16px, and
+   rem shrinks below 16px on small phones, so pin form controls to 16px. */
+@media (max-width: 47.99rem) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+/*
+ * Figma design tokens pulled from file 3HCgSRca91P6WCpW28RA9o (Homepage,
+ * node 758:2218) via mcp__figma__get_variable_defs and per-section
+ * get_design_context calls. Ground rule 8 in CLAUDE.md: no improvised
+ * design, so every color/type value below traces back to a Figma value.
+ */
+@theme {
+  /* One mobile/desktop switch. sm/md/lg/xl/2xl are intentionally removed so
+     a stray default breakpoint cannot reintroduce a 640 or 1024 jump. */
+  --breakpoint-*: initial;
+  --breakpoint-desk: 48rem;
+
+  --color-brand-blue: #2f5d98;
+  --color-brand-beige: #f8f9fa;
+  --color-brand-green: #fff4b8;
+  --color-brand-black: #1b2a3d;
+  --color-brand-purple: #b7d4e8;
+  --color-brand-white: #ffffff;
+
+  /* --font-display is the real Figma font, "Author" (headlines, weights
+     vary per instance: Medium/Semibold/Bold, never left at default),
+     self-hosted from Fontshare (free, ITF Free Font License), see
+     layout.tsx. --font-grotesk is Space Mono (designer-approved
+     replacement for ABC Monument Grotesk Mono), and --font-script is the
+     licensed "Summer Mood" file (see layout.tsx's font registrations). */
+  --font-display: var(--font-cormorant), Georgia, serif;
+  --font-grotesk: var(--font-montserrat), system-ui, sans-serif;
+  --font-script: var(--font-cormorant), Georgia, serif;
+  --font-cta: var(--font-montserrat), system-ui, sans-serif;
+
+  /* CTA 1 variable from Figma: Raleway SemiBold, 16px, line-height 1,
+     letter-spacing -1px. */
+  --text-cta: 1rem;
+  --text-cta--line-height: 1;
+  --text-cta--letter-spacing: -0.0625rem;
+  --text-cta--font-weight: 600;
+
+  --text-display-xl: 5.125rem;
+  --text-display-xl--line-height: 0.9;
+  --text-display-lg: 4.375rem;
+  --text-display-lg--line-height: 0.9;
+  --text-display-md: 4rem;
+  --text-display-md--line-height: 0.9;
+  --text-script-md: 1.25rem;
+  --text-script-md--line-height: 1.2;
+  --text-body: max(0.875rem, 11px);
+  --text-body--line-height: 1.2143;
+  --text-label: max(0.875rem, 11px);
+  /* Figma's mono font (ABC Monument Grotesk Mono) has a 17px normal line
+     height at 14px, Space Mono's is taller, so pin the ratio (17/14). */
+  --text-label--line-height: 1.2143;
+}
+
+@keyframes palmpocket-marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+/* Every horizontally-scrolling row in this Figma file (reviews, Instagram,
+   the mobile product/journal carousels) is scrolled by drag/swipe with no
+   visible OS scrollbar, only the Reviews section has its own custom
+   progress track (see ReviewCarousel.tsx). The native scrollbar the
+   browser draws by default isn't part of any of these designs. */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Squiggle loader (SquiggleLoader.tsx): the outline draws itself, the fill
+   fades in, then both clear and it starts again. */
+@keyframes palmpocket-squiggle-draw {
+  0% {
+    stroke-dashoffset: 1;
+    fill-opacity: 0;
+  }
+  55% {
+    stroke-dashoffset: 0;
+    fill-opacity: 0;
+  }
+  75%,
+  88% {
+    stroke-dashoffset: 0;
+    fill-opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    fill-opacity: 0;
+  }
+}
+@keyframes palmpocket-squiggle-pulse {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+.squiggle-loader path {
+  stroke-dasharray: 1;
+  animation: palmpocket-squiggle-draw 1.4s ease-in-out infinite;
+}
+/* Page-change progress bar (NavigationLoader.tsx): fills fast, then slows
+   and never quite finishes, so a slow page still shows movement. */
+@keyframes palmpocket-nav-progress {
+  0% {
+    transform: scaleX(0);
+  }
+  30% {
+    transform: scaleX(0.5);
+  }
+  100% {
+    transform: scaleX(0.92);
+  }
+}
+.nav-progress {
+  transform-origin: left;
+  animation: palmpocket-nav-progress 6s cubic-bezier(0.1, 0.7, 0.3, 1) forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nav-progress {
+    animation: none;
+    transform: scaleX(0.6);
+  }
+  .squiggle-loader path {
+    stroke-dasharray: none;
+    fill-opacity: 1;
+    animation: none;
+  }
+  .squiggle-loader {
+    animation: palmpocket-squiggle-pulse 1.6s ease-in-out infinite;
+  }
+}
+
+/* Pop-ups ease in instead of snapping on (owner, 2026-12-10). Opacity and
+   a short rise only; nothing for people who ask for less motion. */
+@keyframes palmpocket-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes palmpocket-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(1.5rem);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.popup-backdrop-in {
+  animation: palmpocket-fade-in 220ms ease-out;
+}
+.popup-panel-in {
+  animation: palmpocket-rise-in 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .popup-backdrop-in,
+  .popup-panel-in {
+    animation: none;
+  }
+}
+
+/*
+ * Interaction feedback (owner, 2026-12-11: links and buttons didn't look
+ * clickable and taps felt sluggish). In the base layer with zero-specificity
+ * :where(), so any component's own utilities still win. Hover effects only
+ * run on devices with a mouse; phones get the press effect.
+ *   - Hand cursor on everything clickable (Tailwind v4 gives buttons the arrow).
+ *   - Buttons and pill links: a light wash of their own text colour on hover,
+ *     so it works on navy, beige and outline buttons alike.
+ *   - Text links: underline on hover. Photo links (product cards): the photo
+ *     zooms in slightly.
+ *   - Press: buttons, pills and cards shrink a touch; text links dim.
+ *   - Keyboard focus: a ring in the element's own text colour.
+ */
+@layer base {
+  :where(
+    button:not(:disabled),
+    [role="button"],
+    summary,
+    select,
+    label[for],
+    input[type="checkbox"],
+    input[type="radio"],
+    input[type="file"]
+  ) {
+    cursor: pointer;
+  }
+  :where(button, select, input):disabled {
+    cursor: not-allowed;
+  }
+
+  :where(a[href], button, [role="button"], summary, .ui-btn) {
+    transition:
+      box-shadow 150ms ease-out,
+      opacity 150ms ease-out,
+      scale 120ms ease-out,
+      text-decoration-color 150ms ease-out;
+  }
+  :where(a[href]) :where(img) {
+    transition: scale 300ms ease-out;
+  }
+
+  @media (hover: hover) {
+    /* The tint sits in a custom property so a browser without color-mix
+       drops the whole shadow (no tint) instead of painting it solid. */
+    :where(
+      button:not(:disabled):not([class~="underline"]):not(.ui-icon),
+      [role="button"],
+      summary,
+      select,
+      .ui-btn
+    ) {
+      --ui-tint: color-mix(in srgb, currentColor 16%, transparent);
+    }
+    :where(
+      button:not(:disabled):not([class~="underline"]):not(.ui-icon),
+      [role="button"],
+      summary,
+      select,
+      .ui-btn
+    ):hover {
+      box-shadow: inset 0 0 0 100vmax var(--ui-tint);
+    }
+    /* Text links, and buttons drawn as underlined text: an underline
+       appears, or a thicker one when it's already underlined. */
+    :where(
+      a[href]:not(.ui-btn):not(:has(img, svg, picture, video)),
+      button[class~="underline"]:not(:disabled)
+    ):hover {
+      text-decoration-line: underline;
+      text-decoration-thickness: 2px;
+      text-underline-offset: 0.2em;
+    }
+    :where(a[href]:not(.ui-btn):has(img, svg, picture)):hover {
+      opacity: 0.85;
+    }
+    :where(a[href]:has(img)):hover :where(img) {
+      scale: 1.03;
+    }
+    /* Icon buttons and icon links (search, account, bag, socials) grow a
+       little instead of a tint box. */
+    :where(.ui-icon:not(:disabled)):hover {
+      scale: 1.12;
+      opacity: 1;
+    }
+  }
+
+  /* Buttons shrink a touch when pressed. Photo cards only dim: on Android
+     Chrome, sideways swipes that started on a photo didn't scroll their row
+     (owner, 2026-12-11), and shrinking the card under the finger is the
+     likely cause. */
+  :where(
+    button:not(:disabled):not(:has(img)),
+    [role="button"],
+    summary,
+    .ui-btn,
+    .ui-icon
+  ):active {
+    scale: 0.97;
+  }
+  /* Photos never change when pressed (owner, 2026-12-12): any dim or
+     shrink under the finger made swipes on product rows fail on phones.
+     Icon links (no photo) still dim a little. */
+  :where(a[href]:not(.ui-btn):not(.ui-icon):has(svg):not(:has(img))):active {
+    opacity: 0.85;
+  }
+  :where(a[href]:not(.ui-btn):not(:has(img, svg))):active {
+    opacity: 0.6;
+  }
+
+  :where(
+    a[href],
+    button,
+    [role="button"],
+    summary,
+    select,
+    input,
+    textarea
+  ):focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :where(a[href], button, [role="button"], summary, .ui-btn):active,
+    :where(a[href]:has(img)):hover :where(img) {
+      scale: none;
+    }
+  }
+}
+
+/* While a row is being dragged with the mouse (DragScroll.tsx): a grabbing
+   hand everywhere and no text selection. */
+html[data-drag-scroll],
+html[data-drag-scroll] * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+
+/* Photos inside links can't be dragged out by the browser, so a mouse drag
+   on a product photo scrolls its row (DragScroll.tsx) instead. */
+a img,
+button img,
+a:has(img) {
+  -webkit-user-drag: none;
+  user-drag: none;
+  /* No iOS long-press photo menu, which also swallowed the swipe. */
+  -webkit-touch-callout: none;
+}
+
+/* Header icons (search, account, bag): a 44px round tap box each, side by
+   side so a tap can't hit the wrong one, with a soft round highlight on
+   hover and press (owner, 2026-12-11: small icons were misclicked). The
+   tint sits in a custom property so a browser without color-mix shows no
+   highlight instead of a solid circle. */
+@layer base {
+  .ui-icon-box {
+    --ui-box-tint: color-mix(in srgb, currentColor 12%, transparent);
+    --ui-box-press: color-mix(in srgb, currentColor 20%, transparent);
+    position: relative;
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: max(2.75rem, 44px);
+    height: max(2.75rem, 44px);
+    border-radius: 9999px;
+    transition: background-color 150ms ease-out;
+  }
+  @media (hover: hover) {
+    .ui-icon-box:hover {
+      background-color: var(--ui-box-tint);
+      box-shadow: none;
+      opacity: 1;
+    }
+  }
+  .ui-icon-box:active {
+    background-color: var(--ui-box-press);
+  }
+  .ui-icon-box img {
+    scale: none;
+  }
+}

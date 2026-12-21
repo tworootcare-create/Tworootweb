@@ -1,0 +1,41 @@
+{
+  "name": "palm-and-pocket",
+  "private": true,
+  "type": "module",
+  "packageManager": "npm@11.6.2",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "test": "turbo run test",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "postinstall": "npm run db:generate",
+    "db:generate": "turbo run db:generate",
+    "db:migrate": "npm run db:migrate --workspace=@palmpocket/database",
+    "prepare": "husky"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "husky": "^9.1.0",
+    "jsdom": "^29.1.1",
+    "lint-staged": "^15.2.0",
+    "prettier": "^3.9.8",
+    "turbo": "^2.1.0",
+    "typescript": "^6.0.3"
+  },
+  "lint-staged": {
+    "*.{ts,tsx,js,jsx}": [
+      "eslint --fix",
+      "prettier --write"
+    ],
+    "*.{json,md,css}": [
+      "prettier --write"
+    ]
+  }
+}

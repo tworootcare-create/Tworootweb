@@ -1,0 +1,6 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": ["sin1"],
+  "ignoreCommand": "npx -y turbo-ignore@2.11.2 --fallback=HEAD^1",
+  "crons": [{ "path": "/api/cron/meta-resend", "schedule": "20 3 * * *" }]
+}

@@ -1,0 +1,2185 @@
+// Draft schema, see docs/DATABASE_SCHEMA.md for the reasoning behind the
+// non-obvious choices (price snapshots, JSON discount config, separate
+// Customer/StaffUser tables, etc.). This is a starting point for Phase 1,
+// not final: expect it to move once the open decisions in
+// docs/OPEN_DECISIONS.md are settled.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// Prisma 7 moved connection URLs out of schema.prisma into prisma.config.ts
+// (CLI/migrations) and the PrismaClient driver adapter (runtime queries),
+// see prisma.config.ts and src/client.ts in this package.
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------------------------------------------------------------------------
+// Identity & access
+// ---------------------------------------------------------------------------
+
+model Customer {
+  id              String         @id @default(cuid())
+  email           String?        @unique
+  emailVerifiedAt DateTime?
+  phone           String?        @unique
+  phoneVerifiedAt DateTime?
+  name            String?
+  status          CustomerStatus @default(ACTIVE)
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  deletedAt       DateTime?
+
+  addresses         Address[]
+  orders            Order[]
+  cart              Cart?
+  reviews           Review[]
+  consentLogs       ConsentLog[]
+  dataRequests      DataSubjectRequest[]
+  couponRedemptions CouponRedemption[]
+  whatsAppMessages  WhatsAppMessage[]
+  smsMessages       SmsMessage[]
+}
+
+enum CustomerStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+model Address {
+  id         String      @id @default(cuid())
+  customerId String
+  customer   Customer    @relation(fields: [customerId], references: [id])
+  type       AddressType
+  // Who the parcel is for and how the courier reaches them.
+  fullName   String      @default("")
+  phone      String      @default("")
+  line1      String
+  line2      String?
+  city       String
+  state      String
+  postalCode String
+  country    String
+  isDefault  Boolean     @default(false)
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @default(now()) @updatedAt
+  deletedAt  DateTime?
+
+  @@index([customerId])
+}
+
+enum AddressType {
+  SHIPPING
+  BILLING
+}
+
+// StaffUser is deliberately separate from Customer: different auth flow
+// (password, not OTP-only), different threat model. See docs/ARCHITECTURE.md.
+model StaffUser {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  passwordHash String
+  name         String
+  isActive     Boolean   @default(true)
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+
+  roles        StaffUserRole[]
+  auditLogs    AuditLog[]
+  trackedLinks TrackedLink[]
+}
+
+model Role {
+  id          String  @id @default(cuid())
+  name        String  @unique
+  description String?
+
+  permissions RolePermission[]
+  staffUsers  StaffUserRole[]
+}
+
+model Permission {
+  id          String  @id @default(cuid())
+  key         String  @unique // e.g. "product:create", "inventory:adjust"
+  description String?
+
+  roles RolePermission[]
+}
+
+model RolePermission {
+  roleId       String
+  permissionId String
+  role         Role       @relation(fields: [roleId], references: [id])
+  permission   Permission @relation(fields: [permissionId], references: [id])
+
+  @@id([roleId, permissionId])
+}
+
+model StaffUserRole {
+  staffUserId String
+  roleId      String
+  staffUser   StaffUser @relation(fields: [staffUserId], references: [id])
+  role        Role      @relation(fields: [roleId], references: [id])
+
+  @@id([staffUserId, roleId])
+}
+
+// Hashed OTP challenges for both signup/login and checkout verification.
+// The code itself is never stored in plaintext.
+model OtpChallenge {
+  id          String     @id @default(cuid())
+  identifier  String // email or phone
+  channel     OtpChannel
+  purpose     OtpPurpose
+  codeHash    String
+  expiresAt   DateTime
+  attempts    Int        @default(0)
+  maxAttempts Int        @default(5)
+  consumedAt  DateTime?
+  requestIp   String?
+  createdAt   DateTime   @default(now())
+
+  @@index([identifier, purpose])
+}
+
+enum OtpChannel {
+  EMAIL
+  SMS
+  WHATSAPP
+}
+
+enum OtpPurpose {
+  SIGNUP
+  LOGIN
+  CHECKOUT_VERIFY
+}
+
+// ---------------------------------------------------------------------------
+// Catalog
+// ---------------------------------------------------------------------------
+
+model Category {
+  id           String     @id @default(cuid())
+  name         String
+  slug         String     @unique
+  parentId     String?
+  parent       Category?  @relation("CategoryToCategory", fields: [parentId], references: [id])
+  children     Category[] @relation("CategoryToCategory")
+  imageUrl     String?
+  isActive     Boolean    @default(true)
+  sortOrder    Int        @default(0)
+  // Admin return rules: switch off to make every product in this category
+  // non-returnable (socks, innerwear).
+  isReturnable Boolean    @default(true)
+
+  // The shipper box every product in this category goes in, for the courier
+  // (iThink). An order's parcel is the longest length, the widest width and
+  // the box heights stacked, one box per unit; boxWeightGrams is the empty
+  // box, added per box. Needed before a product in it can go live.
+  boxLengthCm    Decimal? @db.Decimal(6, 1)
+  boxWidthCm     Decimal? @db.Decimal(6, 1)
+  boxHeightCm    Decimal? @db.Decimal(6, 1)
+  boxWeightGrams Int?
+
+  // Product page trust strip for this sport (owner, 2026-12-10): a heading
+  // and short points. No points hides it.
+  trustHeading String?
+  trustPoints  String[] @default([])
+
+  // Nullable overrides for apps/web's generateMetadata, falls back to a
+  // computed default (from name) when unset. Same pair as Product below.
+  metaTitle       String?
+  metaDescription String?
+
+  products Product[]
+}
+
+model Product {
+  id           String        @id @default(cuid())
+  name         String
+  slug         String        @unique
+  categoryId   String
+  category     Category      @relation(fields: [categoryId], references: [id])
+  description  String?
+  status       ProductStatus @default(DRAFT)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  deletedAt    DateTime?
+  // Shop order (admin Products > Order on the shop, owner 2026-12-12): lower
+  // comes first within its category; ties fall back to newest first.
+  shopPosition Int           @default(0)
+  // "Palm & Pocket loves" pill on the card and product page photo.
+  palmpocketLoves   Boolean       @default(false)
+
+  // PDP content, all optional, shared across variants (doesn't vary by
+  // size/color). `specs` is an ordered [{label, value}] array: the key set
+  // genuinely varies by category (paddle specs vs. apparel specs), same
+  // reasoning as ProductVariant.attributes and DiscountRule.config. The
+  // three ratings are plain nullable columns, not JSON, since their shape
+  // never varies (three named 0-100 numbers), only their applicability
+  // does; a yoga mat product simply leaves them null.
+  specs            Json?
+  whoThisIsFor     String?
+  careInstructions String?
+  powerRating      Int?
+  spinRating       Int?
+  controlRating    Int?
+  // Short "⬥"-separated highlight tags shown under the PDP title (e.g.
+  // "USAPA Approved"), a curated subset, distinct from the full `specs`
+  // table. Plain string array: shape never varies, so no JSON needed.
+  highlightTags    String[] @default([])
+  // Product page (client feedback 2026-12-09): a one-line title under the
+  // name, up to three feature chips [{ icon, title, text }], and the
+  // warranty line that links to the Warranty page.
+  subtitle         String?
+  featureChips     Json?
+  warrantyText     String?
+  // Mat sheet (client, 2026-12-09): score bars [{ label, value 0-100 }] with a
+  // note under them (replaces power/spin/control, which are copied in and
+  // no longer read), the pre-order line under the buttons, this product's
+  // Shipping and returns text, and its rows in the "Find your moment" table
+  // [{ label, value }]. All optional, a blank one falls back or hides.
+  ratings          Json?
+  ratingNote       String?
+  // E-Commerce Rules: shown in Material and specs, e.g. "India".
+  countryOfOrigin  String?
+  preorderNote     String?
+  shippingText     String?
+  compareRows      Json?
+
+  // Returns and tax. isReturnable is combined with the category's flag (both
+  // must be true). Prices are GST inclusive; gstRate (percent, e.g. 5 or 18)
+  // is used to work out the tax part of each order line for invoices.
+  isReturnable Boolean  @default(true)
+  // Gift only: kept in stock and given away free (pre-order mystery boxes,
+  // the Insider gift, free item coupons), never shown or sold on the site.
+  giftOnly     Boolean  @default(false)
+  hsnCode      String?
+  gstRate      Decimal? @db.Decimal(5, 2)
+
+  // Nullable overrides for apps/web's generateMetadata, falls back to a
+  // computed default (from name/description/highlightTags) when unset.
+  metaTitle       String?
+  metaDescription String?
+
+  variants         ProductVariant[]
+  images           ProductImage[]
+  reviews          Review[]
+  faqs             Faq[]
+  reviewPlacements ReviewPlacement[]
+
+  @@index([categoryId])
+}
+
+enum ProductStatus {
+  DRAFT
+  ACTIVE
+  ARCHIVED
+}
+
+// Infrastructure, not customer/order data, hard delete, no admin UI. Rows
+// are only ever written automatically, from inside updateProduct/
+// deleteProduct/updateCategory (packages/core/src/admin/), when a slug
+// changes or a product is archived, so an old /product or /collection URL
+// 301s to the new location instead of 404ing. Consumed page-level (only on
+// the not-found path) by apps/web/app/product/[slug]/page.tsx and
+// apps/web/app/collection/[slug]/page.tsx, not proxy.ts, see
+// docs/OPEN_DECISIONS.md's SEO entry for why.
+model Redirect {
+  id        String   @id @default(cuid())
+  fromPath  String   @unique
+  toPath    String
+  createdAt DateTime @default(now())
+
+  @@index([fromPath])
+}
+
+model ProductVariant {
+  id             String        @id @default(cuid())
+  productId      String
+  product        Product       @relation(fields: [productId], references: [id])
+  sku            String        @unique
+  // e.g. { "size": "M", "color": "Navy" }, kept as JSON so new attributes
+  // don't require a migration.
+  attributes     Json
+  price          Decimal       @db.Decimal(10, 2)
+  compareAtPrice Decimal?      @db.Decimal(10, 2)
+  // Weight of one unit packed, in grams. Required on new variants (courier).
+  weightGrams    Int?
+  status         ProductStatus @default(ACTIVE)
+
+  images        ProductImage[]
+  inventory     Inventory[]
+  inventoryLogs InventoryLog[]
+  cartItems     CartItem[]
+  orderItems    OrderItem[]
+
+  @@index([productId])
+}
+
+model ProductImage {
+  id               String          @id @default(cuid())
+  productId        String
+  product          Product         @relation(fields: [productId], references: [id])
+  productVariantId String?
+  productVariant   ProductVariant? @relation(fields: [productVariantId], references: [id])
+  url              String
+  altText          String?
+  sortOrder        Int             @default(0)
+  isPlaceholder    Boolean         @default(true)
+
+  @@index([productId])
+}
+
+// ---------------------------------------------------------------------------
+// Inventory
+// ---------------------------------------------------------------------------
+
+model Warehouse {
+  id      String  @id @default(cuid())
+  name    String
+  address String?
+
+  inventory Inventory[]
+}
+
+model Inventory {
+  id               String         @id @default(cuid())
+  productVariantId String
+  productVariant   ProductVariant @relation(fields: [productVariantId], references: [id])
+  warehouseId      String
+  warehouse        Warehouse      @relation(fields: [warehouseId], references: [id])
+  quantityOnHand   Int            @default(0)
+  quantityReserved Int            @default(0)
+  reorderThreshold Int            @default(0)
+
+  @@unique([productVariantId, warehouseId])
+}
+
+model InventoryLog {
+  id               String                @id @default(cuid())
+  // Expand phase: nullable until every row is backfilled, then a later
+  // migration can make it required. variantSku stays as the SKU at the time
+  // of the change (a snapshot, survives a later SKU rename).
+  productVariantId String?
+  productVariant   ProductVariant?       @relation(fields: [productVariantId], references: [id])
+  variantSku       String
+  changeQty        Int
+  reason           InventoryChangeReason
+  actorType        ActorType
+  actorId          String?
+  createdAt        DateTime              @default(now())
+
+  @@index([productVariantId, createdAt])
+}
+
+enum InventoryChangeReason {
+  RESTOCK
+  SALE
+  RETURN
+  ADJUSTMENT
+}
+
+enum ActorType {
+  STAFF
+  SYSTEM
+}
+
+// ---------------------------------------------------------------------------
+// Cart & orders
+// ---------------------------------------------------------------------------
+
+model Cart {
+  id           String    @id @default(cuid())
+  // Signed-in cart. Null for a guest cart, which is found by guestToken (a
+  // random id in a cookie) and merged into the customer's cart at sign-in.
+  customerId   String?   @unique
+  customer     Customer? @relation(fields: [customerId], references: [id])
+  guestToken   String?   @unique
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  // Codes the customer entered (normalized). Re-checked on every view.
+  couponCodes  String[]  @default([])
+  // The Insider discount applies automatically; the customer can switch it off.
+  applyInsider Boolean   @default(true)
+
+  items CartItem[]
+}
+
+model CartItem {
+  id               String         @id @default(cuid())
+  cartId           String
+  cart             Cart           @relation(fields: [cartId], references: [id])
+  productVariantId String
+  productVariant   ProductVariant @relation(fields: [productVariantId], references: [id])
+  quantity         Int
+
+  @@unique([cartId, productVariantId])
+}
+
+model Order {
+  id                String      @id @default(cuid())
+  orderNumber       String      @unique
+  customerId        String
+  customer          Customer    @relation(fields: [customerId], references: [id])
+  status            OrderStatus @default(PENDING)
+  subtotal          Decimal     @db.Decimal(10, 2)
+  discountTotal     Decimal     @default(0) @db.Decimal(10, 2)
+  taxTotal          Decimal     @default(0) @db.Decimal(10, 2)
+  shippingTotal     Decimal     @default(0) @db.Decimal(10, 2)
+  total             Decimal     @db.Decimal(10, 2)
+  currency          String      @default("INR")
+  shippingAddressId String
+  billingAddressId  String
+  couponCode        String?
+  placedAt          DateTime    @default(now())
+  deletedAt         DateTime?
+
+  // Commerce build (docs/COMMERCE_BUILD_PLAN.md). PENDING means "waiting for
+  // payment"; CONFIRMED means paid (or a COD order accepted).
+  paymentMethod           PaymentMethod  @default(RAZORPAY)
+  insiderDiscount         Decimal        @default(0) @db.Decimal(10, 2)
+  codFee                  Decimal        @default(0) @db.Decimal(10, 2)
+  // Part payment: what was asked online before a COD order is confirmed.
+  // Above 0 marks a part payment order (still paymentMethod COD; the
+  // courier collects total minus this).
+  codAdvance              Decimal        @default(0) @db.Decimal(10, 2)
+  contactEmail            String?
+  contactPhone            String?
+  // Copy of the address as it was when ordered, so editing or deleting a
+  // saved address never changes a past order.
+  shippingAddressSnapshot Json?
+  razorpayOrderId         String?        @unique
+  // Stock and coupon uses are held until this time while payment is open.
+  reservationExpiresAt    DateTime?
+  paidAt                  DateTime?
+  codCollectedAt          DateTime?
+  // iThink paid the cash it collected for this order into our bank
+  // (COD remittance), and which payout it was in.
+  codRemittanceId         String?
+  codRemittance           CodRemittance? @relation(fields: [codRemittanceId], references: [id])
+  codRemittedAt           DateTime?
+  shippedAt               DateTime?
+  deliveredAt             DateTime?
+  // The "how was it?" review email went out (5 days after delivery, once).
+  reviewRequestedAt       DateTime?
+  trackingNumber          String?
+  courierName             String?
+  cancelReason            String?
+  // Set when something needs a person (e.g. paid after the hold expired).
+  needsAttention          String?
+  // Where the shopper came from on the visit they bought in (owner,
+  // 2026-12-11), for sales by source: the link's UTM values, the site that
+  // sent them and the first page they saw. All optional.
+  referrerHost            String?
+  utmSource               String?
+  utmMedium               String?
+  utmCampaign             String?
+  utmContent              String?
+  landingPage             String?
+  // Meta ads: the browser details the Conversions API needs (Meta's cookies,
+  // user agent, IP, page), kept so the purchase can be reported when payment
+  // is confirmed (the payment callback has no browser). Null when the
+  // shopper tapped Decline on the cookie bar.
+  metaAds                 Json?
+
+  // Pre-orders (docs/COMMERCE_BUILD_PLAN.md section 14a). A pre-order is
+  // RESERVED once the reserve is paid and CONFIRMED once the balance is paid.
+  // `total` is the full price; reserveTotal is paid first, balanceDue later.
+  kind                   OrderKind         @default(STANDARD)
+  preorderCampaignId     String?
+  preorderCampaign       PreorderCampaign? @relation(fields: [preorderCampaignId], references: [id])
+  preorderTierLabel      String?
+  reserveTotal           Decimal?          @db.Decimal(10, 2)
+  balanceDue             Decimal?          @db.Decimal(10, 2)
+  balanceRazorpayOrderId String?           @unique
+  balanceRequestedAt     DateTime?
+  // When the balance nudge went out (staff or the daily job). Locks cancel.
+  balanceNudgedAt        DateTime?
+  balanceRemindedAt      DateTime?
+  balanceReminderCount   Int               @default(0)
+  balancePaidAt          DateTime?
+  // Personal coupon made from the reserve when a pre-order is cancelled.
+  creditCouponId         String?
+  // Parcels sent through the delivery partner (newest is current).
+  shipments              Shipment[]
+
+  items             OrderItem[]
+  statusHistory     OrderStatusHistory[]
+  payments          Payment[]
+  returnRequests    ReturnRequest[]
+  couponRedemptions CouponRedemption[]
+  discounts         OrderDiscount[]
+  refunds           Refund[]
+  invoices          Invoice[]
+
+  @@index([customerId])
+  @@index([status, reservationExpiresAt])
+  @@index([kind, status])
+}
+
+enum OrderKind {
+  STANDARD
+  PREORDER
+}
+
+enum PaymentMethod {
+  RAZORPAY
+  COD
+}
+
+// Every discount applied to an order, by name, as it was at purchase time.
+model OrderDiscount {
+  id           String            @id @default(cuid())
+  orderId      String
+  order        Order             @relation(fields: [orderId], references: [id])
+  kind         OrderDiscountKind
+  couponId     String?
+  code         String?
+  label        String
+  amount       Decimal           @db.Decimal(10, 2)
+  freeShipping Boolean           @default(false)
+
+  @@index([orderId])
+}
+
+enum OrderDiscountKind {
+  INSIDER
+  COUPON
+  PREORDER
+}
+
+model Refund {
+  id               String       @id @default(cuid())
+  orderId          String
+  order            Order        @relation(fields: [orderId], references: [id])
+  paymentId        String?
+  returnRequestId  String?
+  amount           Decimal      @db.Decimal(10, 2)
+  method           RefundMethod
+  status           RefundStatus @default(PENDING)
+  providerRefundId String?      @unique
+  note             String?
+  createdByStaffId String?
+  createdAt        DateTime     @default(now())
+  processedAt      DateTime?
+  // The credit note for this refund, when the order had an invoice.
+  creditNote       Invoice?
+
+  @@index([orderId])
+}
+
+enum RefundMethod {
+  RAZORPAY
+  MANUAL
+}
+
+enum RefundStatus {
+  PENDING
+  PROCESSED
+  FAILED
+}
+
+enum OrderStatus {
+  PENDING
+  // Pre-order: the reserve is paid, waiting for stock and the balance.
+  RESERVED
+  CONFIRMED
+  PACKED
+  SHIPPED
+  OUT_FOR_DELIVERY
+  DELIVERED
+  CANCELLED
+  RETURN_REQUESTED
+  RETURNED
+  REFUNDED
+}
+
+// Price fields are snapshotted at purchase time, never joined live from
+// ProductVariant. See docs/DATABASE_SCHEMA.md.
+model OrderItem {
+  id               String         @id @default(cuid())
+  orderId          String
+  order            Order          @relation(fields: [orderId], references: [id])
+  productVariantId String
+  productVariant   ProductVariant @relation(fields: [productVariantId], references: [id])
+  quantity         Int
+  unitPrice        Decimal        @db.Decimal(10, 2)
+  discountAmount   Decimal        @default(0) @db.Decimal(10, 2)
+  taxAmount        Decimal        @default(0) @db.Decimal(10, 2)
+  totalAmount      Decimal        @db.Decimal(10, 2)
+  // Snapshots at purchase time (names and rules change later).
+  productName      String         @default("")
+  variantLabel     String         @default("")
+  sku              String         @default("")
+  imageUrl         String?
+  gstRate          Decimal?       @db.Decimal(5, 2)
+  isReturnable     Boolean        @default(true)
+  wasOnSale        Boolean        @default(false)
+  // Where the stock for this line is held or was taken from.
+  warehouseId      String?
+  // A free line (mystery box, Insider gift, free item coupon), priced at 0.
+  // freeReason says why, e.g. "Tier 1 mystery box".
+  isFree           Boolean        @default(false)
+  freeReason       String?
+
+  returnRequests ReturnRequest[]
+
+  @@index([orderId])
+}
+
+// Every status change is a row, this is what powers order tracking.
+model OrderStatusHistory {
+  id        String      @id @default(cuid())
+  orderId   String
+  order     Order       @relation(fields: [orderId], references: [id])
+  status    OrderStatus
+  note      String?
+  changedBy String // "system", a courier webhook id, or a StaffUser id
+  createdAt DateTime    @default(now())
+
+  @@index([orderId])
+}
+
+model Payment {
+  id                String        @id @default(cuid())
+  orderId           String
+  order             Order         @relation(fields: [orderId], references: [id])
+  provider          String // e.g. "razorpay", see docs/OPEN_DECISIONS.md
+  providerPaymentId String
+  amount            Decimal       @db.Decimal(10, 2)
+  status            PaymentStatus @default(INITIATED)
+  createdAt         DateTime      @default(now())
+  providerOrderId   String?
+  method            String?
+  errorReason       String?
+  refundedAmount    Decimal       @default(0) @db.Decimal(10, 2)
+
+  @@unique([provider, providerPaymentId])
+  @@index([orderId])
+}
+
+enum PaymentStatus {
+  INITIATED
+  SUCCESS
+  FAILED
+  REFUNDED
+}
+
+model ReturnRequest {
+  id              String           @id @default(cuid())
+  orderId         String
+  order           Order            @relation(fields: [orderId], references: [id])
+  orderItemId     String
+  orderItem       OrderItem        @relation(fields: [orderItemId], references: [id])
+  reason          String
+  status          ReturnStatus     @default(REQUESTED)
+  requestedAt     DateTime         @default(now())
+  resolvedAt      DateTime?
+  // Customer-started returns (docs/COMMERCE_BUILD_PLAN.md, section 9).
+  quantity        Int              @default(1)
+  resolution      ReturnResolution @default(REFUND)
+  customerNote    String?
+  exchangeNote    String?
+  rejectionReason String?
+  // What the customer gets back for these units (their share of discounts).
+  refundAmount    Decimal?         @db.Decimal(10, 2)
+  // COD orders: where to send the money (UPI id). Personal data.
+  payoutUpi       String?
+  receivedAt      DateTime?
+  restocked       Boolean          @default(false)
+  // Courier pickups booked for this return (newest is current).
+  shipments       Shipment[]
+
+  @@index([orderId])
+}
+
+enum ReturnStatus {
+  REQUESTED
+  APPROVED
+  REJECTED
+  PICKED_UP
+  RECEIVED
+  REFUNDED
+  EXCHANGED
+}
+
+enum ReturnResolution {
+  REFUND
+  EXCHANGE
+}
+
+// ---------------------------------------------------------------------------
+// Discounts, see .claude/skills/discount-rule-engine/ before adding a type
+// ---------------------------------------------------------------------------
+
+model Coupon {
+  id               String    @id @default(cuid())
+  code             String    @unique
+  description      String?
+  isActive         Boolean   @default(true)
+  startsAt         DateTime?
+  endsAt           DateTime?
+  usageLimit       Int?
+  perCustomerLimit Int?
+  minOrderValue    Decimal?  @db.Decimal(10, 2)
+
+  // Coupon builder (docs/COMMERCE_BUILD_PLAN.md, section 5).
+  maxDiscount           Decimal?        @db.Decimal(10, 2)
+  scope                 CouponScope     @default(CART)
+  categoryIds           String[]        @default([])
+  productIds            String[]        @default([])
+  excludeSaleItems      Boolean         @default(false)
+  audience              CouponAudience  @default(EVERYONE)
+  // Normalized emails and +91 phone numbers, for audience SPECIFIC.
+  allowedContacts       String[]        @default([])
+  minItems              Int?
+  autoApply             Boolean         @default(false)
+  combinableWithCoupons Boolean         @default(false)
+  combinableWithInsider Boolean         @default(false)
+  prepaidOnly           Boolean         @default(false)
+  priority              Int             @default(0)
+  // Which orders it works on: normal orders, pre-orders or both.
+  appliesTo             CouponOrderKind @default(ORDERS)
+  // CREDIT: a personal coupon made from a cancelled pre-order's reserve.
+  kind                  CouponKind      @default(STANDARD)
+  // "Show this code on product pages" (owner, 2026-12-14): the Offers & gifts
+  // row lists it. Off by default so private codes stay private.
+  showOnProductPage     Boolean         @default(false)
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @default(now()) @updatedAt
+
+  rules       DiscountRule[]
+  redemptions CouponRedemption[]
+}
+
+enum CouponOrderKind {
+  ORDERS
+  PREORDERS
+  BOTH
+}
+
+enum CouponKind {
+  STANDARD
+  CREDIT
+}
+
+enum CouponScope {
+  CART
+  CATEGORIES
+  PRODUCTS
+}
+
+enum CouponAudience {
+  EVERYONE
+  FIRST_ORDER
+  INSIDERS
+  SPECIFIC
+}
+
+model DiscountRule {
+  id        String       @id @default(cuid())
+  couponId  String?
+  coupon    Coupon?      @relation(fields: [couponId], references: [id])
+  type      DiscountType
+  // Typed and validated by a zod schema per `type` in packages/core,
+  // e.g. { "percentage": 20 } or { "buyQty": 2, "getQty": 1 }.
+  config    Json
+  priority  Int          @default(0)
+  stackable Boolean      @default(false)
+}
+
+enum DiscountType {
+  PERCENTAGE
+  FLAT
+  BUY_X_GET_Y
+  TIERED
+  FREE_SHIPPING
+  // Gives a product size and colour free. config { variantId, quantity }.
+  FREE_ITEM
+}
+
+model CouponRedemption {
+  id             String           @id @default(cuid())
+  couponId       String
+  coupon         Coupon           @relation(fields: [couponId], references: [id])
+  orderId        String
+  order          Order            @relation(fields: [orderId], references: [id])
+  customerId     String
+  customer       Customer         @relation(fields: [customerId], references: [id])
+  discountAmount Decimal          @db.Decimal(10, 2)
+  redeemedAt     DateTime         @default(now())
+  // RESERVED while the order waits for payment, CONFIRMED once paid,
+  // RELEASED if it was never paid (the use goes back).
+  status         RedemptionStatus @default(CONFIRMED)
+  // Identity the use counts against, so a second account with the same
+  // email or phone can't reuse a "once per customer" code.
+  customerEmail  String?
+  customerPhone  String?
+
+  @@unique([orderId, couponId])
+  @@index([couponId, customerId])
+  @@index([couponId, status])
+}
+
+enum RedemptionStatus {
+  RESERVED
+  CONFIRMED
+  RELEASED
+}
+
+// ---------------------------------------------------------------------------
+// Reviews
+// ---------------------------------------------------------------------------
+
+model Review {
+  id                 String       @id @default(cuid())
+  targetType         ReviewTarget
+  productId          String?
+  product            Product?     @relation(fields: [productId], references: [id])
+  customerId         String?
+  customer           Customer?    @relation(fields: [customerId], references: [id])
+  source             ReviewSource
+  rating             Int
+  title              String?
+  body               String
+  authorDisplay      String?
+  isApproved         Boolean      @default(false)
+  submittedAt        DateTime     @default(now())
+  approvedAt         DateTime?
+  approvedBy         String?
+  externalRef        String? // source URL/ID for imported reviews, dedup + traceability
+  // Site submissions ("Write a review"): the writer's email, never shown on
+  // the storefront, and whether it matched a delivered order for the product.
+  email              String?
+  isVerifiedPurchase Boolean      @default(false)
+  // Proof of consent for the email (privacy policy version, when).
+  consentVersion     String?
+  ipAddress          String?
+  // Photos and videos staff add to a review (Vercel Blob URLs).
+  mediaUrls          String[]     @default([])
+
+  placements ReviewPlacement[]
+
+  @@index([productId, isApproved])
+  @@index([source, externalRef])
+}
+
+enum ReviewTarget {
+  PRODUCT
+  BRAND
+}
+
+enum ReviewSource {
+  SITE
+  EMAIL
+  AMAZON_IMPORT
+}
+
+// Which storefront surface an approved review is curated onto, and in what
+// order. Purely opt-in: a surface (or a product's PRODUCT_WALL) with no
+// placements falls back to the most-recent-approved reviews for that
+// surface at read time, see listSurfaceReviews in packages/core. Not a
+// customer/order/audit entity, so no soft delete here, matching Faq/
+// ProductImage.
+enum ReviewSurface {
+  HOME_HERO // Homepage TestimonialTile, single-review hero card
+  HOME_WALL // Homepage ReviewWall, brand reviews grid
+  PRODUCT_WALL // PDP ReviewWall, per-product reviews grid
+}
+
+model ReviewPlacement {
+  id        String        @id @default(cuid())
+  surface   ReviewSurface
+  // Set only for PRODUCT_WALL (which product's wall this review is featured
+  // on); null for the two brand-wide surfaces. Postgres treats NULL as
+  // distinct in unique constraints, so the @@unique below does not by
+  // itself stop duplicate HOME_HERO/HOME_WALL rows for the same review,
+  // packages/core's setReviewPlacement checks for an existing row first.
+  productId String?
+  product   Product?      @relation(fields: [productId], references: [id])
+  reviewId  String
+  review    Review        @relation(fields: [reviewId], references: [id])
+  sortOrder Int           @default(0)
+  createdAt DateTime      @default(now())
+
+  @@unique([surface, productId, reviewId])
+  @@index([surface, productId])
+}
+
+// One configurable display-limit per surface (e.g. "show at most 6 on the
+// PDP wall"). productId is only meaningful for PRODUCT_WALL, null there
+// means "the global default for every product without its own override";
+// HOME_HERO/HOME_WALL are site-wide and always use productId: null. A
+// surface(+product) with no row here falls back to an in-code default,
+// see DEFAULT_SURFACE_LIMITS in packages/core.
+model ReviewSurfaceConfig {
+  id        String        @id @default(cuid())
+  surface   ReviewSurface
+  productId String?
+  limit     Int
+
+  @@unique([surface, productId])
+}
+
+// ---------------------------------------------------------------------------
+// FAQs
+// ---------------------------------------------------------------------------
+
+// productId null = a general/site-wide FAQ; set = shown on that product's PDP.
+model Faq {
+  id        String   @id @default(cuid())
+  productId String?
+  product   Product? @relation(fields: [productId], references: [id])
+  question  String
+  answer    String
+  sortOrder Int      @default(0)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([productId, isActive])
+}
+
+// ---------------------------------------------------------------------------
+// Compliance (DPDP), see docs/SECURITY_AND_DPDP.md
+// ---------------------------------------------------------------------------
+
+model ConsentLog {
+  id          String      @id @default(cuid())
+  customerId  String
+  customer    Customer    @relation(fields: [customerId], references: [id])
+  consentType ConsentType
+  version     String
+  acceptedAt  DateTime    @default(now())
+  ipAddress   String?
+
+  @@index([customerId])
+}
+
+enum ConsentType {
+  TERMS_OF_SERVICE
+  PRIVACY_POLICY
+  MARKETING
+}
+
+model DataSubjectRequest {
+  id          String    @id @default(cuid())
+  customerId  String
+  customer    Customer  @relation(fields: [customerId], references: [id])
+  type        DsrType
+  status      DsrStatus @default(RECEIVED)
+  requestedAt DateTime  @default(now())
+  fulfilledAt DateTime?
+}
+
+enum DsrType {
+  ACCESS
+  ERASURE
+  CORRECTION
+}
+
+enum DsrStatus {
+  RECEIVED
+  IN_PROGRESS
+  FULFILLED
+  REJECTED
+}
+
+// ---------------------------------------------------------------------------
+// Site configuration
+// ---------------------------------------------------------------------------
+
+// Which public-facing mode the storefront is in, read by apps/web/proxy.ts
+// to decide whether to gate every route to /waitlist. WAITLIST is pre-launch
+// (this table's initial state); PREORDERS unlocks browsing plus the
+// pre-order flow (built separately, see docs/OPEN_DECISIONS.md); LIVE is the
+// normal storefront with checkout.
+enum SiteMode {
+  WAITLIST
+  PREORDERS
+  LIVE
+}
+
+// Single-row site-wide config, admin-editable via apps/admin's /settings
+// page. A fixed id enforces the single row instead of a generic key-value
+// table, three knobs don't need that abstraction yet.
+model SiteSetting {
+  id                        String    @id @default("singleton")
+  siteMode                  SiteMode  @default(WAITLIST)
+  // Countdown target on /waitlist and the gate the PREORDERS mode switch
+  // gets flipped by hand around, not derived, an admin sets it directly.
+  launchAt                  DateTime
+  // When everyone else (not just Insiders) can buy. Shown on the waitlist
+  // page as "Everyone else gets in on ...". Null hides that line.
+  publicLaunchAt            DateTime?
+  // false swaps the /waitlist countdown for a "Coming soon" message.
+  showCountdown             Boolean   @default(true)
+  // Whether WaitlistEntry.phone accepts any valid international number or
+  // only Indian mobile numbers, see packages/core/src/validation/phone.ts.
+  allowInternationalPhone   Boolean   @default(true)
+  // true adds a "From the playbook" row to /ontheway and lets /journal pages
+  // through the WAITLIST gate. Off by default.
+  showBlogOnWaitlist        Boolean   @default(false)
+  // Shows the "Find your moment" quiz box on the Shop all page. Off by default
+  // (owner, 2026-12-10: the quiz isn't built yet).
+  showFindYourWei           Boolean   @default(false)
+  // Social links shown in apps/web's SiteFooter and WaitlistFooter, null
+  // means "don't show this icon" rather than a dead "#" link, which is
+  // what every one of these defaulted to before this field existed.
+  instagramUrl              String?
+  linkedinUrl               String?
+  facebookUrl               String?
+  youtubeUrl                String?
+  spotifyUrl                String?
+  // Contact Us page "For more support" block, null hides that line.
+  contactAddress            String?
+  contactPhone              String?
+  contactEmail              String?
+  // Legal details shown subtly in the footer and on Contact/Terms (Companies
+  // Act s.12(3)(c) and Rule 26; Consumer Protection (E-Commerce) Rules 2020).
+  // Each piece shows only when filled in (admin Settings).
+  companyName               String?
+  companyCin                String?
+  registeredAddress         String?
+  grievanceOfficerName      String?
+  grievanceOfficerTitle     String?
+  grievanceOfficerEmail     String?
+  grievanceOfficerPhone     String?
+  // Sign-in code switches (admin Settings > Sign-in codes, owner 2026-12-12).
+  // Turn one off when its provider is failing; at least one stays on.
+  signInEmail               Boolean   @default(true)
+  signInSms                 Boolean   @default(true)
+  signInWhatsapp            Boolean   @default(true)
+  // Text of the pill on products marked in Products > Order on the shop.
+  pickBadgeLabel            String    @default("Palm & Pocket loves")
+  // Unused since 2026-12-10 (the trust strip moved to Category). Drop in the
+  // post-launch clean-up migration.
+  trustHeading              String?
+  trustPoints               String[]  @default([])
+  // Reviews heading "Chosen by N+ everyday movers". Null shows no number.
+  moversCount               Int?
+  // Homepage "Designed to Move and Play" video, YouTube links. Desktop is
+  // 16:9, mobile a 9:16 Short. Null shows the poster with no play button.
+  homeVideoDesktopUrl       String?
+  homeVideoMobileUrl        String?
+  // Collection "Shop all" page video, same rules as the homepage one.
+  collectionVideoDesktopUrl String?
+  collectionVideoMobileUrl  String?
+  updatedAt                 DateTime  @updatedAt
+  updatedByStaffId          String?
+}
+
+// A message sent from the storefront's Contact Us form. Staff read and mark
+// them replied in admin (Messages). The email alert is a convenience; this
+// row is the record.
+model ContactMessage {
+  id               String        @id @default(cuid())
+  fullName         String
+  email            String
+  phone            String?
+  message          String
+  status           ContactStatus @default(NEW)
+  createdAt        DateTime      @default(now())
+  repliedAt        DateTime?
+  repliedByStaffId String?
+
+  @@index([status, createdAt])
+}
+
+enum ContactStatus {
+  NEW
+  REPLIED
+}
+
+// Warranty claims from the form on /warranty (owner, 2026-12-10). The
+// product name is kept as typed at the time, in case the product is renamed
+// or removed later. Customer data: never read or print it outside admin.
+model WarrantyClaim {
+  id               String              @id @default(cuid())
+  fullName         String
+  email            String
+  phone            String
+  productId        String?
+  productName      String
+  // As the customer typed it; matched to an order in admin when it exists.
+  orderNumber      String
+  issue            String?
+  mediaUrls        String[]            @default([])
+  status           WarrantyClaimStatus @default(NEW)
+  staffNote        String?
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+  handledByStaffId String?
+
+  @@index([status, createdAt])
+}
+
+enum WarrantyClaimStatus {
+  NEW
+  IN_REVIEW
+  APPROVED
+  DECLINED
+}
+
+// Shop rules staff set in admin Settings: delivery fee, cash on delivery and
+// returns. One row ("singleton"). Money in rupees, GST inclusive.
+model StoreSetting {
+  id                     String   @id @default("singleton")
+  freeShippingThreshold  Decimal  @default(999) @db.Decimal(10, 2)
+  deliveryFee            Decimal  @default(99) @db.Decimal(10, 2)
+  codEnabled             Boolean  @default(true)
+  codFee                 Decimal  @default(49) @db.Decimal(10, 2)
+  codMinOrder            Decimal? @db.Decimal(10, 2)
+  codMaxOrder            Decimal? @default(5000) @db.Decimal(10, 2)
+  // Part payment (owner, 2026-12-16): pay a flat advance online, the rest
+  // in cash at the door. Each cash option has its own switch for normal
+  // orders and pre-orders. The COD min and max apply to both cash options.
+  partCodEnabled         Boolean  @default(false)
+  partCodAdvance         Decimal  @default(199) @db.Decimal(10, 2)
+  partCodFee             Decimal  @default(0) @db.Decimal(10, 2)
+  codPreorderEnabled     Boolean  @default(false)
+  partCodPreorderEnabled Boolean  @default(false)
+  // How long stock and coupon uses are held while a payment is open.
+  paymentHoldMinutes     Int      @default(15)
+  returnWindowDays       Int      @default(7)
+  returnsAllowRefund     Boolean  @default(true)
+  returnsAllowExchange   Boolean  @default(true)
+  returnSaleItems        Boolean  @default(true)
+  returnReasons          String[] @default(["Wrong size", "Damaged or faulty", "Not as described", "Changed my mind", "Other"])
+  returnConditionNote    String   @default("Unused, with tags attached and in the original packaging.")
+  returnShippingNote     String   @default("We'll arrange a pickup from your address.")
+  // The parcel sent to the delivery partner for an order: one box size, and
+  // the weight used for an item whose product has no weight set.
+  parcelLengthCm         Decimal  @default(30) @db.Decimal(6, 1)
+  parcelWidthCm          Decimal  @default(25) @db.Decimal(6, 1)
+  parcelHeightCm         Decimal  @default(5) @db.Decimal(6, 1)
+  defaultItemWeightKg    Decimal  @default(0.3) @db.Decimal(6, 3)
+  // Pre-order cash refunds keep the payment gateway fee (stated in the terms).
+  refundKeepsGatewayFee  Boolean  @default(true)
+  updatedAt              DateTime @updatedAt
+  updatedByStaffId       String?
+}
+
+// ---------------------------------------------------------------------------
+// Marketing
+// ---------------------------------------------------------------------------
+
+model NewsletterSubscriber {
+  id             String               @id @default(cuid())
+  email          String               @unique
+  source         String? // e.g. "homepage_footer", provenance, not required
+  subscribedAt   DateTime             @default(now())
+  unsubscribedAt DateTime?
+  // Proof of consent (DPDP / GDPR): the Privacy Policy version the person
+  // ticked the box against, when, and from where. Null on rows that predate
+  // the checkbox, those have no proof of consent.
+  consentVersion String?
+  consentedAt    DateTime?
+  ipAddress      String?
+  deliveries     NewsletterDelivery[]
+}
+
+/// A newsletter written and sent from admin (Newsletter > Newsletters).
+model NewsletterIssue {
+  id                 String               @id @default(cuid())
+  subject            String
+  /// The short line inboxes show after the subject.
+  preheader          String               @default("")
+  /// Sanitized HTML (only simple formatting, links and images).
+  bodyHtml           String
+  status             NewsletterStatus     @default(DRAFT)
+  /// Also send to people added before consent was recorded, or by staff.
+  includeUnconfirmed Boolean              @default(false)
+  createdById        String?
+  sentAt             DateTime?
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
+  deliveries         NewsletterDelivery[]
+
+  @@index([createdAt])
+}
+
+enum NewsletterStatus {
+  DRAFT
+  SENDING
+  SENT
+}
+
+/// One subscriber's copy of an issue. The unique pair is the claim: nobody
+/// gets the same issue twice, even if two sends overlap.
+model NewsletterDelivery {
+  id           String                   @id @default(cuid())
+  issueId      String
+  issue        NewsletterIssue          @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  subscriberId String
+  subscriber   NewsletterSubscriber     @relation(fields: [subscriberId], references: [id], onDelete: Cascade)
+  status       NewsletterDeliveryStatus @default(SENDING)
+  error        String?
+  sentAt       DateTime?
+  createdAt    DateTime                 @default(now())
+
+  @@unique([issueId, subscriberId])
+  @@index([issueId, status])
+}
+
+enum NewsletterDeliveryStatus {
+  SENDING
+  SENT
+  FAILED
+}
+
+/// An email designed outside (uploaded HTML) and sent from admin Email to
+/// Insiders, customers and newsletter subscribers (owner, 2026-12-14). Who
+/// may get what is decided in core (email/contacts.ts).
+model EmailCampaign {
+  id            String            @id @default(cuid())
+  subject       String
+  /// The short line inboxes show after the subject.
+  preheader     String            @default("")
+  /// The uploaded HTML after the safety pass, images pointing at Blob,
+  /// merge fields ({{first_name}}...) still in place.
+  html          String
+  kind          EmailCampaignKind
+  /// Plain description of who it was for, e.g. "Insiders, minus 2 unticked".
+  audienceLabel String
+  plannedCount  Int
+  createdById   String?
+  createdAt     DateTime          @default(now())
+  deliveries    EmailDelivery[]
+
+  @@index([createdAt])
+}
+
+enum EmailCampaignKind {
+  /// Offers and news: only people who agreed and haven't unsubscribed.
+  MARKETING
+  /// About their order or membership: Insiders and anyone who bought.
+  SERVICE
+}
+
+/// One person's copy of a campaign. The unique pair is the claim: nobody
+/// gets the same email twice, even if two sends overlap.
+model EmailDelivery {
+  id              String                   @id @default(cuid())
+  campaignId      String
+  campaign        EmailCampaign            @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  /// Lowercased.
+  email           String
+  waitlistEntryId String?
+  customerId      String?
+  status          NewsletterDeliveryStatus @default(SENDING)
+  error           String?
+  sentAt          DateTime?
+  createdAt       DateTime                 @default(now())
+
+  @@unique([campaignId, email])
+  @@index([campaignId, status])
+}
+
+/// Addresses that unsubscribed from an admin Email link. Every marketing
+/// email checks this, beside the Insider and newsletter unsubscribe dates.
+model EmailSuppression {
+  /// Lowercased.
+  email     String   @id
+  /// "link" (unsubscribe page or one-click) or "staff".
+  source    String
+  createdAt DateTime @default(now())
+}
+
+// Pre-launch signups from the /waitlist page, distinct from
+// NewsletterSubscriber because this is a real identity capture (name +
+// phone required, not just email) used to seed launch-day access, not a
+// mailing list. Never hard-deleted, same reasoning as Customer: it's
+// DPDP-covered personal data, an unsubscribe just stops contact.
+model WaitlistEntry {
+  id                 String              @id @default(cuid())
+  fullName           String
+  email              String              @unique
+  // Stored normalized (E.164) so "+911234567890" and a bare local-format
+  // entry of the same number collapse to one row instead of two.
+  phone              String              @unique
+  // Optional "fridge run" -> "full marathon" engagement slider from the
+  // signup form, marketing color, not required for the entry to be valid.
+  movementFlex       Int?
+  source             String?
+  // Terms/Privacy version accepted at submit time, see ConsentLog and
+  // docs/SECURITY_AND_DPDP.md; kept inline rather than a ConsentLog row
+  // since a waitlist signup isn't a Customer yet.
+  consentVersion     String
+  ipAddress          String?
+  // Where the visitor was when they signed up, read from the host's
+  // IP-geolocation headers (city level, approximate). Null when the host
+  // sent none (local dev, privacy tools).
+  country            String?
+  region             String?
+  city               String?
+  // Host of the page that sent them here (e.g. "l.instagram.com"), and the
+  // first-touch UTM values from the link they arrived on. All optional.
+  referrerHost       String?
+  utmSource          String?
+  utmMedium          String?
+  utmCampaign        String?
+  utmContent         String?
+  submittedAt        DateTime            @default(now())
+  unsubscribedAt     DateTime?
+  // Personal Palm & Pocket Insider code ("PAL" + 4 digits), lifetime, only usable
+  // by this person. Null until assigned (new signups get one at once, older
+  // rows through the admin Insiders page). See docs/COMMERCE_BUILD_PLAN.md.
+  insiderCode        String?             @unique
+  // Set when the Insider code email went out; null means not sent yet.
+  // codeEmailClaimedAt marks a send in progress so two sends can't both
+  // email the same person.
+  codeEmailedAt      DateTime?
+  codeEmailClaimedAt DateTime?
+  cardAddress        InsiderCardAddress?
+  // The printed card this person's code is on, if any (see InsiderCode).
+  printedCard        InsiderCode?
+  whatsAppMessages   WhatsAppMessage[]
+
+  // Invite-only Insiders (docs/COMMERCE_BUILD_PLAN.md section 20).
+  // APPROVED is a member; APPLIED waits in admin Applications; REJECTED
+  // stays so the same mobile can't apply again.
+  status            InsiderJoinStatus    @default(APPROVED)
+  invitedByEntryId  String?
+  invitedBy         WaitlistEntry?       @relation("InsiderInvites", fields: [invitedByEntryId], references: [id], onDelete: SetNull)
+  invitees          WaitlistEntry[]      @relation("InsiderInvites")
+  activity          String?
+  joinReasons       String[]             @default([])
+  sessionPick       String?
+  gearWish          String?
+  reviewedAt        DateTime?
+  reviewedByStaffId String?
+  rewardGrants      InsiderRewardGrant[]
+
+  @@index([submittedAt])
+  @@index([status, submittedAt])
+  @@index([invitedByEntryId])
+}
+
+enum InsiderJoinStatus {
+  APPROVED
+  APPLIED
+  REJECTED
+}
+
+enum InsiderJoinMode {
+  OPEN
+  INVITE_OR_APPLY
+}
+
+enum InsiderRewardType {
+  AMOUNT_OFF
+  PERCENT_OFF
+  FREE_ITEM
+}
+
+// "Invite N people, get X": given once per member when their Nth invitee is
+// approved, as a personal coupon.
+model InsiderRewardRule {
+  id            String               @id @default(cuid())
+  invites       Int
+  rewardType    InsiderRewardType
+  // Rupees for AMOUNT_OFF, percent for PERCENT_OFF; null for FREE_ITEM.
+  value         Decimal?             @db.Decimal(10, 2)
+  freeVariantId String?
+  validDays     Int                  @default(90)
+  isActive      Boolean              @default(true)
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+  grants        InsiderRewardGrant[]
+}
+
+model InsiderRewardGrant {
+  id              String            @id @default(cuid())
+  waitlistEntryId String
+  waitlistEntry   WaitlistEntry     @relation(fields: [waitlistEntryId], references: [id], onDelete: Cascade)
+  ruleId          String
+  rule            InsiderRewardRule @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+  couponId        String?
+  grantedAt       DateTime          @default(now())
+
+  @@unique([waitlistEntryId, ruleId])
+}
+
+// One row per printed Insider card. Codes are made ahead of a print run so
+// cards can be printed before anyone owns them; a new signup takes the
+// lowest free card. WaitlistEntry.insiderCode stays the code checkout reads.
+// A card is free only while waitlistEntryId and assignedAt are both null: a
+// deleted member's card keeps assignedAt and is never handed out again,
+// because it may already be in the post.
+model InsiderCode {
+  id              String         @id @default(cuid())
+  code            String         @unique
+  // Printed small on the card so staff can find it in the stack.
+  cardNumber      Int            @unique
+  waitlistEntryId String?        @unique
+  waitlistEntry   WaitlistEntry? @relation(fields: [waitlistEntryId], references: [id], onDelete: SetNull)
+  assignedAt      DateTime?
+  createdAt       DateTime       @default(now())
+
+  @@index([assignedAt, cardNumber])
+}
+
+// Palm & Pocket Insider discount settings. One row ("singleton"). The percentage
+// is read when a discount is applied, never copied onto codes, so editing
+// it changes every Insider not covered by a tier.
+model InsiderSetting {
+  id                String           @id @default("singleton")
+  defaultPercent    Int              @default(5)
+  // How the Insider discount works with coupons and the pre-order discount:
+  // ADD (percentages add up on the price) or BEST (the bigger one only).
+  stackMode         InsiderStackMode @default(ADD)
+  // OPEN: anyone signs up (as before). INVITE_OR_APPLY: an Insider's number
+  // lets you in, otherwise you apply and staff approve.
+  joinMode          InsiderJoinMode  @default(OPEN)
+  // The Insider card envelope, sent to the delivery partner with each card.
+  cardLengthCm      Decimal          @default(20.3) @db.Decimal(6, 1)
+  cardWidthCm       Decimal          @default(1) @db.Decimal(6, 1)
+  cardHeightCm      Decimal          @default(15.2) @db.Decimal(6, 1)
+  cardWeightKg      Decimal          @default(0.026) @db.Decimal(6, 3)
+  // Value written on the parcel, rupees. The card is free.
+  cardDeclaredValue Decimal          @default(1) @db.Decimal(10, 2)
+  updatedAt         DateTime         @updatedAt
+  updatedByStaffId  String?
+}
+
+enum InsiderStackMode {
+  ADD
+  BEST
+}
+
+// The pre-order campaign (docs/COMMERCE_BUILD_PLAN.md section 14a). Tiers
+// run one after another from startsAt, each for its number of days. Settings
+// data; orders keep their own copy of the tier, discount and gifts.
+model PreorderCampaign {
+  id                       String    @id @default(cuid())
+  name                     String
+  isActive                 Boolean   @default(false)
+  startsAt                 DateTime
+  // Paid now per item, rupees. The rest is paid when stock is ready.
+  reserveAmount            Decimal   @default(900) @db.Decimal(10, 2)
+  // Reserve from the bag total at product price (before any discount):
+  // up to reserveThreshold pays reserveLow, above it pays reserveHigh.
+  // Replaces the per-item reserveAmount above (kept, no longer read).
+  reserveLow               Decimal   @default(500) @db.Decimal(10, 2)
+  reserveHigh              Decimal   @default(900) @db.Decimal(10, 2)
+  reserveThreshold         Decimal   @default(4000) @db.Decimal(10, 2)
+  // The balance nudge goes out this many days before the window closes.
+  nudgeDaysBeforeClose     Int       @default(7)
+  // Balance must be paid within this many days after the window closes.
+  balanceDueDaysAfterClose Int       @default(7)
+  expectedShipDate         DateTime?
+  productIds               String[]  @default([])
+  // Free for Insiders on every pre-order: a gift-only product variant.
+  insiderGiftVariantId     String?
+  createdAt                DateTime  @default(now())
+  updatedAt                DateTime  @updatedAt
+
+  tiers  PreorderTier[]
+  orders Order[]
+}
+
+model PreorderTier {
+  id            String           @id @default(cuid())
+  campaignId    String
+  campaign      PreorderCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  position      Int
+  label         String
+  days          Int
+  percent       Int
+  // The mystery box for this tier: a gift-only product variant.
+  giftVariantId String?
+  giftLabel     String?
+  // Insider week (owner, 2026-12-10): only Insiders can pre-order in this
+  // lap, and its percent is their whole discount (no Insider % on top).
+  insidersOnly  Boolean          @default(false)
+
+  @@unique([campaignId, position])
+}
+
+// "Signed up between startsAt and endsAt gets percent". endsAt is
+// exclusive (midnight India time after the last day). Admin refuses
+// overlapping tiers. Settings data, not customer data, so hard delete.
+model InsiderTier {
+  id        String   @id @default(cuid())
+  label     String
+  startsAt  DateTime
+  endsAt    DateTime
+  percent   Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([startsAt])
+}
+
+// Where to post a member's physical Insider card, from the "Share your
+// address" link in the Insider email. Personal data: staff-only, included
+// in data requests, deleted with the waitlist entry.
+model InsiderCardAddress {
+  id              String        @id @default(cuid())
+  waitlistEntryId String        @unique
+  waitlistEntry   WaitlistEntry @relation(fields: [waitlistEntryId], references: [id], onDelete: Cascade)
+  fullName        String
+  phone           String
+  line1           String
+  line2           String?
+  city            String
+  state           String
+  postalCode      String
+  submittedAt     DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  // Set when the card was picked up by the courier, or marked posted by hand.
+  postedAt        DateTime?
+  shipments       Shipment[]
+}
+
+// One parcel sent through the delivery partner (iThink Logistics): an Insider
+// card or an order. Holds no copy of the address: it
+// ships to the linked address row. See docs/COMMERCE_BUILD_PLAN.md section 19.
+model Shipment {
+  id                   String              @id @default(cuid())
+  kind                 ShipmentKind
+  insiderCardAddressId String?
+  insiderCardAddress   InsiderCardAddress? @relation(fields: [insiderCardAddressId], references: [id], onDelete: Cascade)
+  orderId              String?
+  order                Order?              @relation(fields: [orderId], references: [id])
+  // A return pickup (kind RETURN): the courier collects it from the customer.
+  returnRequestId      String?
+  returnRequest        ReturnRequest?      @relation(fields: [returnRequestId], references: [id])
+  // Our reference on iThink ("CARD-0042", a resend "CARD-0042-2"). iThink
+  // refuses a reference it has seen, so a parcel is never booked twice.
+  reference            String              @unique
+  // Only the newest attempt for a card is current; older ones are history.
+  isCurrent            Boolean             @default(true)
+  status               ShipmentStatus      @default(SENDING)
+  awb                  String?             @unique
+  courier              String?
+  // iThink's own words for the latest scan, e.g. "In Transit".
+  courierStatus        String?
+  lastScanAt           DateTime?
+  // Plain-words reason when iThink refused it or something went wrong.
+  error                String?
+  // The address was edited after this parcel was booked.
+  addressChangedAt     DateTime?
+  sentByStaffId        String?
+  bookedAt             DateTime?
+  pickedUpAt           DateTime?
+  deliveredAt          DateTime?
+  cancelledAt          DateTime?
+  lastCheckedAt        DateTime?
+  // The courier tried and couldn't deliver (iThink "Undelivered"), and why.
+  // Cleared when it moves on. Staff then choose try again or send it back.
+  failedAttemptAt      DateTime?
+  failedReason         String?
+  // When staff last told iThink what to do about a failed delivery.
+  ndrActionAt          DateTime?
+  createdAt            DateTime            @default(now())
+  updatedAt            DateTime            @updatedAt
+
+  @@index([insiderCardAddressId, isCurrent])
+  @@index([orderId, isCurrent])
+  @@index([returnRequestId, isCurrent])
+  @@index([status, lastCheckedAt])
+}
+
+enum ShipmentKind {
+  INSIDER_CARD
+  ORDER
+  RETURN
+}
+
+enum ShipmentStatus {
+  // Sent to iThink, reply not saved yet (or never came).
+  SENDING
+  // iThink took it and booked a courier; waiting for pickup.
+  BOOKED
+  IN_TRANSIT
+  OUT_FOR_DELIVERY
+  DELIVERED
+  // Coming back to us (courier couldn't deliver).
+  RETURNING
+  RETURNED
+  LOST
+  CANCELLED
+  // iThink refused it (e.g. invalid PIN code) or couldn't be reached.
+  FAILED
+}
+
+// Homepage and PDP shared marketing content, CMS-editable so it isn't
+// baked into page source as hardcoded consts. Not customer/order/audit
+// data, so hard delete (like Faq), not soft delete.
+model ValueProp {
+  id              String  @id @default(cuid())
+  illustrationUrl String
+  width           Int
+  height          Int
+  title           String
+  body            String
+  sortOrder       Int     @default(0)
+  isActive        Boolean @default(true)
+}
+
+model InstagramPhoto {
+  id        String  @id @default(cuid())
+  imageUrl  String
+  altText   String?
+  sortOrder Int     @default(0)
+  isActive  Boolean @default(true)
+}
+
+// Storefront photos staff can replace (admin Website content > Site photos,
+// owner 2026-12-10). One row per replaced spot; `slot` is a key from the list
+// in packages/core/src/content/sitePhotos.ts. A spot with no row shows its
+// original file from the code, so a page is never blank.
+enum PhotoFocus {
+  CENTER
+  TOP
+  BOTTOM
+  LEFT
+  RIGHT
+}
+
+model SitePhoto {
+  slot             String     @id
+  imageUrl         String
+  /**
+   * Phone version, for spots whose phone layout crops differently.
+   */
+  mobileImageUrl   String?
+  altText          String?
+  focus            PhotoFocus @default(CENTER)
+  updatedAt        DateTime   @updatedAt
+  updatedByStaffId String?
+}
+
+/// Storefront words staff changed in admin (Website content > Site text).
+/// The list of spots and their original words is `SITE_TEXT_SLOTS` in core;
+/// a spot with no row shows the original. `value` is what shoppers see,
+/// `draft` is a saved change not published yet (seen only in preview).
+model SiteText {
+  key              String   @id
+  value            String?
+  draft            String?
+  updatedAt        DateTime @updatedAt
+  updatedByStaffId String?
+}
+
+/// Order and show/hide of a page's sections or a menu's links. Same
+/// live/draft split as SiteText. Ids are checked against `PAGE_SECTIONS` in
+/// core, so a stale or broken row can never drop a section.
+model SiteLayout {
+  page             String   @id
+  sections         Json?
+  draft            Json?
+  updatedAt        DateTime @updatedAt
+  updatedByStaffId String?
+}
+
+/// One row per publish of site text and layouts: everything live at that
+/// moment, so staff can go back to it (Site text > History).
+model SiteContentVersion {
+  id          String   @id @default(cuid())
+  createdAt   DateTime @default(now())
+  staffUserId String?
+  note        String?
+  snapshot    Json
+
+  @@index([createdAt])
+}
+
+// Which marquee ticker a line of text belongs to, Homepage has two
+// (hero + showcase), the PDP has its own.
+enum MarqueePlacement {
+  HOME_HERO
+  HOME_SHOWCASE
+  PDP
+}
+
+model MarqueeItem {
+  id        String           @id @default(cuid())
+  placement MarqueePlacement
+  label     String
+  sortOrder Int              @default(0)
+  isActive  Boolean          @default(true)
+
+  @@index([placement, isActive])
+}
+
+// Same category as ValueProp/InstagramPhoto/MarqueeItem above, admin-
+// authored marketing/editorial content, not customer/order/audit data, so
+// hard delete (isPublished flag instead of deletedAt) matches those, not
+// Product's soft-delete convention. Backs apps/web's /journal/[slug] and
+// the homepage's "From the Playbook" section.
+model Article {
+  id            String    @id @default(cuid())
+  slug          String    @unique
+  title         String
+  excerpt       String?
+  bodyHtml      String
+  coverImageUrl String?
+  isPublished   Boolean   @default(false)
+  publishedAt   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([isPublished, publishedAt])
+}
+
+// Privacy Policy and Terms pages. One row per page (slug "privacy" or
+// "terms"), its points live in LegalSection rows so staff can add, reword,
+// hide and reorder each one from apps/admin's Content > Legal pages tab.
+// Backs apps/web's /privacy and /terms. Marketing-style content, so sections
+// can be hidden (isActive) or really deleted, same as Faq/ValueProp.
+model LegalPage {
+  id               String         @id @default(cuid())
+  slug             String         @unique
+  title            String
+  intro            String?
+  sections         LegalSection[]
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  updatedByStaffId String?
+}
+
+model LegalSection {
+  id        String    @id @default(cuid())
+  pageId    String
+  page      LegalPage @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  heading   String
+  // Plain text. A blank line starts a new paragraph, lines starting with
+  // "- " are bullet points. See formatLegalBody in packages/core.
+  body      String
+  sortOrder Int       @default(0)
+  isActive  Boolean   @default(true)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([pageId, sortOrder])
+}
+
+// ---------------------------------------------------------------------------
+// Audit & analytics
+// ---------------------------------------------------------------------------
+
+model AuditLog {
+  id          String     @id @default(cuid())
+  actorType   ActorType
+  staffUserId String?
+  staffUser   StaffUser? @relation(fields: [staffUserId], references: [id])
+  action      String // e.g. "inventory.adjust", "review.approve"
+  entityType  String
+  entityId    String
+  beforeState Json?
+  afterState  Json?
+  createdAt   DateTime   @default(now())
+
+  @@index([entityType, entityId])
+}
+
+// Tagged links staff made in the admin link builder, kept so they can be
+// copied again and campaign names get reused instead of retyped. Internal
+// tool data (no money, stock or access), so hard delete and no audit row.
+model TrackedLink {
+  id          String     @id @default(cuid())
+  // The full tagged URL. Unique so making the same link twice reuses the row.
+  url         String     @unique
+  channelId   String // an id from UTM_CHANNELS
+  pagePath    String // e.g. "/ontheway" or "/product/<slug>"
+  campaign    String // already a slug
+  content     String? // the optional extra label, already a slug
+  createdById String?
+  createdBy   StaffUser? @relation(fields: [createdById], references: [id])
+  createdAt   DateTime   @default(now())
+
+  @@index([createdAt])
+}
+
+// Funnel events for the admin analytics dashboard. Kept intentionally thin,
+// see docs/ARCHITECTURE.md on why aggregation shouldn't hit this table live.
+model AnalyticsEvent {
+  id         String   @id @default(cuid())
+  sessionId  String
+  customerId String?
+  eventType  String // e.g. "product_viewed", "checkout_started"
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  @@index([eventType, createdAt])
+}
+
+// WhatsApp through Gupshup (docs/COMMERCE_BUILD_PLAN.md, Phase G). One row
+// per kind of message. The template itself is approved by Meta in Gupshup;
+// staff paste its id here in admin and switch it on. Off by default.
+enum WhatsAppPurpose {
+  SIGN_IN_CODE
+  WAITLIST_JOINED
+  INSIDER_CODE
+  // Sent by staff from Insiders > WhatsApp, with any approved template.
+  CAMPAIGN
+  // Pre-orders: reserve paid, balance due (and reminders), reserve kept as credit.
+  PREORDER_RESERVED
+  PREORDER_BALANCE
+  PREORDER_CREDIT
+  // Order updates (owner, 2026-12-10), each switched on in admin once its
+  // template is approved.
+  ORDER_CONFIRMED
+  PREORDER_CONFIRMED
+  ORDER_SHIPPED
+  ORDER_OUT_FOR_DELIVERY
+  ORDER_DELIVERED
+  ORDER_CANCELLED
+  ORDER_REFUNDED
+  // "Finish your order" to a shopper who left items or an unpaid checkout,
+  // sent by staff (owner, 2026-12-16).
+  CHECKOUT_REMINDER
+}
+
+enum WhatsAppHeader {
+  NONE
+  TEXT
+  IMAGE
+}
+
+enum WhatsAppStatus {
+  SENDING
+  SENT
+  DELIVERED
+  READ
+  FAILED
+}
+
+model WhatsAppTemplate {
+  id                String          @id @default(cuid())
+  purpose           WhatsAppPurpose @unique
+  // Gupshup's own template id (not Meta's numeric one).
+  gupshupTemplateId String          @default("")
+  templateName      String          @default("")
+  language          String          @default("en")
+  // Ordered blanks: a value key the purpose can fill (whatsapp/values.ts and
+  // purposes.ts), or "text:<text>" for the same text for everyone.
+  variables         String[]
+  headerType        WhatsAppHeader  @default(NONE)
+  // Public image sent with each message when headerType is IMAGE.
+  headerImageUrl    String?
+  // The approved body text, for the admin preview only.
+  previewText       String          @default("")
+  isActive          Boolean         @default(false)
+  updatedById       String?
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+}
+
+// Send log. Holds no sign-in codes and no private link tokens. Delivery
+// updates from the Gupshup webhook move the status forward.
+model WhatsAppMessage {
+  id                String            @id @default(cuid())
+  purpose           WhatsAppPurpose
+  // E.164, e.g. +919876543210
+  phone             String
+  waitlistEntryId   String?
+  waitlistEntry     WaitlistEntry?    @relation(fields: [waitlistEntryId], references: [id], onDelete: SetNull)
+  customerId        String?
+  customer          Customer?         @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  providerMessageId String?           @unique
+  // Gupshup template name, so repeat sends of the same template can be found.
+  templateName      String?
+  campaignId        String?
+  campaign          WhatsAppCampaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  status            WhatsAppStatus    @default(SENDING)
+  failureReason     String?
+  // Meta's or Gupshup's error code (e.g. 131049), for plain reasons in admin
+  // and for leaving out numbers that can't get WhatsApp.
+  failureCode       String?
+  createdAt         DateTime          @default(now())
+  sentAt            DateTime?
+  deliveredAt       DateTime?
+  readAt            DateTime?
+  failedAt          DateTime?
+
+  @@index([purpose, createdAt])
+  @@index([status])
+  @@index([waitlistEntryId])
+  @@index([customerId])
+  @@index([campaignId, status])
+  @@index([templateName])
+  @@index([phone, failureCode])
+}
+
+// One send from Insiders > WhatsApp: the template staff picked, what went in
+// each blank, and who it was meant for. Messages link back to it. Holds no
+// codes or private link tokens, only which kind of value filled each blank.
+model WhatsAppCampaign {
+  id                String            @id @default(cuid())
+  gupshupTemplateId String
+  templateName      String
+  category          String
+  language          String            @default("en")
+  // The approved body text with {{n}} blanks, for the log.
+  bodyText          String            @default("")
+  // One entry per blank, in Gupshup order: { kind, text? } (see core
+  // messaging/whatsapp/campaign.ts).
+  fill              Json
+  headerImageUrl    String?
+  // Plain description of who it was for, e.g. "No address shared yet".
+  audienceLabel     String
+  plannedCount      Int
+  createdById       String?
+  createdAt         DateTime          @default(now())
+  messages          WhatsAppMessage[]
+
+  @@index([createdAt])
+}
+
+// Numbers that replied STOP. Every message except sign-in codes checks this.
+model WhatsAppOptOut {
+  // E.164
+  phone     String   @id
+  // "reply_stop" or "staff"
+  source    String
+  createdAt DateTime @default(now())
+}
+
+// "Events and Insider offers" block on the storefront /insiders page,
+// managed in admin Insiders > Page updates. Not customer data.
+model InsiderUpdate {
+  id          String    @id @default(cuid())
+  title       String
+  body        String
+  eventDate   DateTime?
+  imageUrl    String?
+  linkUrl     String?
+  linkLabel   String?
+  isActive    Boolean   @default(true)
+  sortOrder   Int       @default(0)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  updatedById String?
+
+  @@index([isActive, sortOrder])
+}
+
+// Text messages (SMS) sent through MSG91. Only sign-in codes for now. The
+// code itself is never stored. Delivery updates arrive on the MSG91 webhook
+// and match on providerRequestId.
+enum SmsPurpose {
+  SIGN_IN_CODE
+}
+
+enum SmsStatus {
+  SENDING
+  SENT
+  DELIVERED
+  FAILED
+}
+
+model SmsMessage {
+  id                String     @id @default(cuid())
+  purpose           SmsPurpose
+  // E.164, e.g. +919876543210
+  phone             String
+  customerId        String?
+  customer          Customer?  @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  providerRequestId String?    @unique
+  status            SmsStatus  @default(SENDING)
+  failureReason     String?
+  createdAt         DateTime   @default(now())
+  sentAt            DateTime?
+  deliveredAt       DateTime?
+  failedAt          DateTime?
+
+  @@index([purpose, createdAt])
+  @@index([status])
+  @@index([customerId])
+}
+
+/// One iThink cash on delivery payout (Get Remittance), imported from admin
+/// COD money. Amounts are rupees as iThink reports them.
+model CodRemittance {
+  id                 String   @id @default(cuid())
+  /// iThink's own id for the payout.
+  remittanceId       String   @unique
+  remittanceDate     DateTime
+  codGenerated       Decimal  @db.Decimal(12, 2)
+  billAdjusted       Decimal  @db.Decimal(12, 2)
+  refundAdjusted     Decimal  @db.Decimal(12, 2)
+  transactionCharges Decimal  @db.Decimal(12, 2)
+  gstCharges         Decimal  @db.Decimal(12, 2)
+  walletAmount       Decimal  @db.Decimal(12, 2)
+  advanceHold        Decimal  @db.Decimal(12, 2)
+  codRemitted        Decimal  @db.Decimal(12, 2)
+  importedAt         DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+  orders             Order[]
+
+  @@index([remittanceDate])
+}
+
+// ---------------------------------------------------------------------------
+// GST invoices (owner, 2026-12-14). An invoice is a frozen copy of an order's
+// numbers at the moment it was issued (`snapshot`), so editing products or
+// settings later never changes it. PDFs are drawn from the snapshot when
+// someone downloads one, nothing is stored. Credit notes are rows of type
+// CREDIT_NOTE, one per refund on an invoiced order.
+
+enum InvoiceType {
+  INVOICE
+  CREDIT_NOTE
+}
+
+// When invoices are issued automatically. MANUAL: only from the order page.
+enum InvoiceTrigger {
+  DELIVERED
+  PAID
+  MANUAL
+}
+
+// One row ("singleton"): the business details printed on every invoice and
+// the rules for issuing them. Nothing is issued until `enabled` and a GSTIN.
+model InvoiceSetting {
+  id               String         @id @default("singleton")
+  enabled          Boolean        @default(false)
+  gstin            String?
+  // Falls back to SiteSetting.companyName / registeredAddress.
+  legalName        String?
+  address          String?
+  prefix           String         @default("PNP")
+  creditPrefix     String         @default("PNPCN")
+  // Used for a product with no HSN code or GST rate of its own.
+  defaultHsn       String?
+  defaultGstRate   Decimal?       @db.Decimal(5, 2)
+  trigger          InvoiceTrigger @default(DELIVERED)
+  emailInvoice     Boolean        @default(true)
+  // Orders delivered (or paid) before this are not invoiced automatically.
+  startFrom        DateTime?
+  footerNote       String?
+  signatory        String?
+  updatedAt        DateTime       @updatedAt
+  updatedByStaffId String?
+}
+
+model Invoice {
+  id               String      @id @default(cuid())
+  type             InvoiceType @default(INVOICE)
+  // e.g. PNP/2627/00001 (GST allows 16 characters, unique per year).
+  number           String      @unique
+  fiscalYear       String
+  sequence         Int
+  orderId          String
+  order            Order       @relation(fields: [orderId], references: [id])
+  // Set only on type INVOICE, so an order can never get two invoices.
+  invoiceOrderId   String?     @unique
+  // Credit notes: the refund it is for (one each) and the invoice it reduces.
+  refundId         String?     @unique
+  refund           Refund?     @relation(fields: [refundId], references: [id])
+  creditForId      String?
+  creditFor        Invoice?    @relation("CreditNotes", fields: [creditForId], references: [id])
+  creditNotes      Invoice[]   @relation("CreditNotes")
+  issuedAt         DateTime    @default(now())
+  buyerName        String
+  buyerState       String?
+  interState       Boolean
+  // Rupees. For credit notes these are the amounts given back (positive).
+  taxableValue     Decimal     @db.Decimal(12, 2)
+  cgst             Decimal     @default(0) @db.Decimal(12, 2)
+  sgst             Decimal     @default(0) @db.Decimal(12, 2)
+  igst             Decimal     @default(0) @db.Decimal(12, 2)
+  total            Decimal     @db.Decimal(12, 2)
+  snapshot         Json
+  // Gaps filled with a fallback when it was issued (shown in admin).
+  warnings         String[]    @default([])
+  emailedAt        DateTime?
+  createdByStaffId String?
+
+  @@index([orderId])
+  @@index([type, issuedAt])
+}
+
+// Next number per series and financial year, e.g. id "INVOICE:2026-27".
+// Taken inside the issuing transaction, so numbers never repeat or skip.
+model InvoiceCounter {
+  id         String @id
+  lastNumber Int    @default(0)
+}
+
+// Meta (ads) settings staff change in admin, Meta tracking page (2026-12-16).
+// One row, id "singleton".
+model MetaSetting {
+  id                 String   @id @default("singleton")
+  // Meta's code from Events Manager > Test events. Only events from browsers
+  // opened with the test link carry it (real shoppers never do).
+  testEventCode      String?
+  // Meta's domain verification code, shown as a meta tag on every page.
+  domainVerification String?
+  updatedAt          DateTime @updatedAt
+  updatedByStaffId   String?
+}
+
+enum MetaEventStatus {
+  SENT
+  // Not sent yet: waiting for the next try (Meta down or busy).
+  RETRYING
+  // Meta refused it, or it kept failing for days. Not tried again.
+  FAILED
+}
+
+// Every event our server sends to Meta (Conversions API), so admin can show
+// what went and what failed, and failed sends are tried again. The payload is
+// what Meta gets: hashed contact details, IP and browser. Rows older than 30
+// days are deleted by the hourly job.
+model MetaEventLog {
+  id            String          @id @default(cuid())
+  eventName     String
+  eventId       String
+  status        MetaEventStatus
+  attempts      Int             @default(1)
+  payload       Json
+  // Meta's answer when it failed, short.
+  error         String?
+  // Sent with the test code (staff testing), not counted for ads.
+  test          Boolean         @default(false)
+  createdAt     DateTime        @default(now())
+  sentAt        DateTime?
+  nextAttemptAt DateTime?
+
+  @@unique([eventName, eventId])
+  @@index([createdAt])
+  @@index([status, nextAttemptAt])
+}
+
+// Where people say they would use the product most, asked after signing up on
+// the coming soon page. Tells the team which product to make next.
+enum LaunchMoment {
+  COMMUTE
+  GYM
+  TRAVEL
+  WORK
+  OUTDOORS
+}
+
+// Coming soon page signups: a mobile number and nothing else is required.
+// Separate from WaitlistEntry (Insiders), which needs a name and an email.
+model LaunchSignup {
+  id             String        @id @default(cuid())
+  // E.164, so "98765 43210" and "+919876543210" are the same person.
+  phone          String        @unique
+  moment         LaunchMoment?
+  // Which ad version of the page they saw ("gym", "flight"), null for the plain page.
+  adVersion      String?
+  // The consent wording and privacy policy version they agreed to.
+  consentVersion String
+  // City level, from the host's location headers. No IP address is kept.
+  country        String?
+  region         String?
+  city           String?
+  referrerHost   String?
+  utmSource      String?
+  utmMedium      String?
+  utmCampaign    String?
+  utmContent     String?
+  submittedAt    DateTime      @default(now())
+  unsubscribedAt DateTime?
+
+  @@index([submittedAt, id])
+}

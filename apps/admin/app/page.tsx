@@ -1,0 +1,217 @@
+import Link from "next/link";
+import { Suspense } from "react";
+import { traffic } from "./analytics/_data";
+import { getLaunchListStats, listInventory } from "@palmpocket/core";
+import { prisma } from "@palmpocket/database";
+import { hasPermission } from "@palmpocket/auth";
+import { requirePageSession } from "./_lib/requirePageSession";
+import { AdminStat, PageHeader } from "./_components/ui";
+
+type Visitors = { uniqueVisitors: number; totalViews: number } | null;
+
+// `undefined` means still loading, `null` means not available.
+function VisitorsCard({ visitors }: { visitors: Visitors | undefined }) {
+  return (
+    <AdminStat
+      label="Visitors this week"
+      href="/analytics"
+      value={
+        visitors === undefined
+          ? "..."
+          : visitors
+            ? visitors.uniqueVisitors
+            : "-"
+      }
+      note={
+        visitors === undefined
+          ? "Loading"
+          : visitors
+            ? `${visitors.totalViews} page views`
+            : "Not connected yet. Open to set it up."
+      }
+    />
+  );
+}
+
+// Streams in after the rest of the dashboard, so a slow or down tracking
+// service never delays or breaks it.
+async function VisitorsThisWeek() {
+  const visitors = await traffic({
+    days: 7,
+    day: null,
+    page: { kind: "all" },
+    ownHost: null,
+  })
+    .then((r) => r.data)
+    .catch(() => null);
+  return <VisitorsCard visitors={visitors} />;
+}
+
+async function getDashboardCounts(permissions: string[]) {
+  const can = (key: string) => hasPermission(permissions, key);
+  const [
+    activeProducts,
+    categories,
+    lowStock,
+    launchList,
+    newOrders,
+    openReturns,
+    pendingReviews,
+    openRequests,
+    flaggedOrders,
+  ] = await Promise.all([
+    prisma.product.count({ where: { status: "ACTIVE", deletedAt: null } }),
+    prisma.category.count({ where: { isActive: true } }),
+    listInventory({ lowStockOnly: true }),
+    getLaunchListStats(),
+    can("order:view")
+      ? prisma.order.count({ where: { status: "PENDING" } })
+      : null,
+    can("return:view")
+      ? prisma.returnRequest.count({ where: { status: "REQUESTED" } })
+      : null,
+    can("review:moderate")
+      ? prisma.review.count({ where: { isApproved: false } })
+      : null,
+    can("dsr:view")
+      ? prisma.dataSubjectRequest.count({
+          where: { status: { in: ["RECEIVED", "IN_PROGRESS"] } },
+        })
+      : null,
+    // Payments and refunds that need a person (audit 2026-12-10).
+    can("order:view")
+      ? prisma.order.count({
+          where: { deletedAt: null, needsAttention: { not: null } },
+        })
+      : null,
+  ]);
+  return {
+    activeProducts,
+    categories,
+    lowStockCount: lowStock.length,
+    launchList,
+    newOrders,
+    openReturns,
+    pendingReviews,
+    openRequests,
+    flaggedOrders,
+  };
+}
+
+export default async function DashboardPage() {
+  const { permissions } = await requirePageSession();
+  const counts = await getDashboardCounts(permissions);
+  const { activeProducts, categories, lowStockCount, launchList } = counts;
+
+  const hasAnyData =
+    activeProducts > 0 || categories > 0 || launchList.total > 0;
+
+  // Things staff should act on, shown only when there is something to do and
+  // only to people allowed to act on them.
+  const attention = [
+    {
+      count: counts.flaggedOrders,
+      label: "orders that need a look (payments, refunds)",
+      href: "/orders?flag=attention",
+    },
+    {
+      count: counts.newOrders,
+      label: "new orders waiting to be confirmed",
+      href: "/orders",
+    },
+    {
+      count: counts.openReturns,
+      label: "return requests to review",
+      href: "/returns",
+    },
+    {
+      count: counts.pendingReviews,
+      label: "reviews waiting for approval",
+      href: "/reviews?isApproved=false",
+    },
+    {
+      count: counts.openRequests,
+      label: "customer data requests still open",
+      href: "/dsr",
+    },
+    {
+      count: lowStockCount,
+      label: "items running low on stock",
+      href: "/inventory?stock=low",
+    },
+  ].filter((item) => item.count !== null && item.count > 0);
+
+  return (
+    <main className="flex flex-col gap-5">
+      <PageHeader
+        title="Dashboard"
+        description="What needs your attention, and how the store looks today."
+      />
+
+      {!hasAnyData ? (
+        <p className="text-brand-blue/70">
+          Nothing to show yet, once you add a category and a product,
+          you&apos;ll see them here.
+        </p>
+      ) : (
+        <>
+          <section className="flex flex-col gap-3">
+            <h2 className="text-xs font-semibold uppercase tracking-wide text-brand-blue/70">
+              Needs your attention
+            </h2>
+            {attention.length === 0 ? (
+              <div className="rounded-[20px] border border-brand-blue/10 bg-brand-white px-5 py-4 text-sm text-brand-blue/70">
+                All clear. Nothing is waiting on you.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                {attention.map((item) => (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className="flex items-center gap-4 rounded-[20px] border border-brand-blue/10 bg-brand-white px-5 py-4 transition-colors hover:border-brand-purple"
+                  >
+                    <span className="flex h-11 min-w-11 items-center justify-center rounded-full bg-brand-green px-2 text-lg font-semibold text-brand-blue">
+                      {item.count}
+                    </span>
+                    <span className="flex-1 text-sm">{item.label}</span>
+                    <span aria-hidden className="text-brand-blue/40">
+                      &rarr;
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <section className="flex flex-col gap-3">
+            <h2 className="text-xs font-semibold uppercase tracking-wide text-brand-blue/70">
+              Store at a glance
+            </h2>
+            <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+              <AdminStat
+                label="Live products"
+                value={activeProducts}
+                href="/products"
+              />
+              <AdminStat
+                label="Visible categories"
+                value={categories}
+                href="/categories"
+              />
+              <AdminStat
+                label="Launch list"
+                value={launchList.total}
+                note={`${launchList.joinedLast7Days} joined this week`}
+                href="/launch-list"
+              />
+              <Suspense fallback={<VisitorsCard visitors={undefined} />}>
+                <VisitorsThisWeek />
+              </Suspense>
+            </div>
+          </section>
+        </>
+      )}
+    </main>
+  );
+}

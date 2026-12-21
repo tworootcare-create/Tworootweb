@@ -1,0 +1,25 @@
+{
+  "name": "@palmpocket/auth",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "lint": "eslint ."
+  },
+  "dependencies": {
+    "@palmpocket/database": "*",
+    "@upstash/redis": "^1.39.0",
+    "bcryptjs": "^3.0.3",
+    "jose": "^6.2.12"
+  },
+  "devDependencies": {
+    "@palmpocket/config": "*",
+    "eslint": "^9.39.5",
+    "typescript": "^6.0.3",
+    "vitest": "^5.0.1"
+  }
+}
