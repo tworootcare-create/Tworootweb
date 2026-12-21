@@ -7,6 +7,16 @@ if (process.env.VERCEL) {
   delete process.env.DATABASE_URL;
 }
 
+// Tests never use the real Redis: Vercel builds have its settings too.
+for (const key of [
+  "UPSTASH_REDIS_REST_URL",
+  "UPSTASH_REDIS_REST_TOKEN",
+  "KV_REST_API_URL",
+  "KV_REST_API_TOKEN",
+]) {
+  delete process.env[key];
+}
+
 // The dev database is far from a laptop (about 0.4s a query), which expires
 // Prisma's default 5s transactions mid-test. Tests only; see
 // packages/database/src/client.ts.
