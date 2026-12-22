@@ -26,8 +26,8 @@ people to it. The shop (cart, checkout, orders, returns) is in the code but hidd
 
 - Denim `#2F5D98`, Sky Mist `#B7D4E8`, Pale Yellow `#FFF4B8`, Off White `#F8F9FA`. The sachet artwork keeps its printed
   `#084070`, never recolour the pack.
-- Website type: Instrument Serif for headings, Inter for everything else (owner, 2026-12-22, replacing the brand book's
-  Cormorant Garamond and Montserrat). The logo is artwork and keeps its own lettering.
+- Website type: Satoshi for everything (owner, 2026-12-22, replacing the brand book's Cormorant Garamond and Montserrat),
+  self-hosted in `apps/web/app/fonts`. Headings weight 500, tracked tight. The logo is artwork and keeps its own lettering.
 - Calm, clean, useful, never gimmicky. Everything is organised by moments: commute, gym, travel, work, outdoors.
 
 ## Layout

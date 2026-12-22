@@ -26,7 +26,7 @@
 ## Decided
 
 - 2026-12-22: the dial shows the range (face wipes, face mist, sunscreen stick, hand cream, deodorant). Confirm these are
-  products the brand really plans, since visitors read them as coming. Type is Instrument Serif and Inter.
+  products the brand really plans, since visitors read them as coming. Type is Satoshi (picked from six options on the page).
 
 - 2026-12-21: no Shopify. Site blue is the brand book's `#2F5D98`; the printed sachet keeps its own blue. Signup asks for a
   mobile number only.

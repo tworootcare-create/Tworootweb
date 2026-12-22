@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Instrument_Serif, Inter } from "next/font/google";
+import localFont from "next/font/local";
 import { SITE_URL } from "../lib/seo/siteUrl";
 import { JsonLd } from "../lib/seo/jsonLd";
 import {
@@ -14,17 +14,12 @@ import { MetaPixelHead } from "./_components/MetaPixelHead";
 import { WebVitals } from "./_components/WebVitals";
 import "./globals.css";
 
-// Instrument Serif for headings, Inter for everything else (owner,
-// 2026-12-22: type that catches the eye but stays quiet). The logo is artwork
-// and keeps its own lettering.
-const serif = Instrument_Serif({
-  subsets: ["latin"],
-  weight: "400",
-  variable: "--font-serif",
-  display: "swap",
-});
-const sans = Inter({
-  subsets: ["latin"],
+// Satoshi for everything (owner, 2026-12-22), one variable file for every
+// weight. From Fontshare (Indian Type Foundry), free for commercial use and
+// hosted with the site. The logo is artwork and keeps its own lettering.
+const sans = localFont({
+  src: "./fonts/Satoshi-Variable.woff2",
+  weight: "300 900",
   variable: "--font-sans",
   display: "swap",
 });
@@ -51,7 +46,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={`${serif.variable} ${sans.variable}`}>
+    <html lang="en" className={sans.variable}>
       <head>
         <MetaPixelHead />
         <MetaDomainTag />

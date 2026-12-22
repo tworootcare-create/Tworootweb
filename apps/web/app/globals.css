@@ -78,9 +78,9 @@ body {
      layout.tsx. --font-grotesk is Space Mono (designer-approved
      replacement for ABC Monument Grotesk Mono), and --font-script is the
      licensed "Summer Mood" file (see layout.tsx's font registrations). */
-  --font-display: var(--font-serif), Georgia, serif;
+  --font-display: var(--font-sans), system-ui, sans-serif;
   --font-grotesk: var(--font-sans), system-ui, sans-serif;
-  --font-script: var(--font-serif), Georgia, serif;
+  --font-script: var(--font-sans), system-ui, sans-serif;
   --font-cta: var(--font-sans), system-ui, sans-serif;
 
   /* CTA 1 variable from Figma: Raleway SemiBold, 16px, line-height 1,
