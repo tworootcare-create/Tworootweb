@@ -17,7 +17,7 @@ import { HONEYPOT_FIELD } from "../../../lib/honeypot";
 import { Dial } from "./Dial";
 import { PocketFront } from "./Pocket";
 import { PRODUCTS, ProductIcon, type ProductKey } from "./Products";
-import { AD_HOUR, DAY_END, DAY_START } from "./day";
+import { DAY_END, DAY_START, hourNow } from "./day";
 import css from "./pocket.module.css";
 
 const FIELDS = ["phone"] as const;
@@ -60,22 +60,24 @@ export function PocketPage({
   const [open, setOpen] = useState(false);
   const [joined, setJoined] = useState<Joined | null>(null);
 
-  // On arrival the hand moves to the ad's moment by itself, which also shows
-  // that it can be dragged.
+  // On arrival the hand runs from morning to the visitor's own time (owner,
+  // 2026-12-22), which also shows that it can be dragged.
   useEffect(() => {
     started.current = performance.now();
-    const to = AD_HOUR[adVersion ?? "none"];
+    const to = hourNow();
     const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const wait = started.current + 800;
+    const wait = started.current + 700;
+    // Longer days take a little longer to run through.
+    const span = 900 + (to - DAY_START) * 110;
     const step = (now: number) => {
-      const t = calm ? 1 : Math.min(Math.max((now - wait) / 1500, 0), 1);
+      const t = calm ? 1 : Math.min(Math.max((now - wait) / span, 0), 1);
       const eased = t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2;
       setHour(DAY_START + (to - DAY_START) * eased);
       if (t < 1) intro.current = requestAnimationFrame(step);
     };
     intro.current = requestAnimationFrame(step);
     return () => cancelAnimationFrame(intro.current);
-  }, [adVersion]);
+  }, []);
 
   function turn(to: number) {
     if (opening.current) return;

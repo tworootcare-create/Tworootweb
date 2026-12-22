@@ -5,7 +5,7 @@ Read this before touching anything in this repo. If a one-off instruction in cha
 ## What this project is
 
 Website and admin for **Palm & Pocket** (business: Tworoot Care, Jaipur), pocket-size skincare wipes for life on the move.
-Right now the public sees one page: a coming soon page (a 24-hour dial in a denim pocket, a product of the range at each moment of the day) that collects mobile numbers for launch. Ads send
+Right now the public sees one page: a coming soon page (a 24-hour dial in a denim pocket that runs to the visitor's own time, a product of the range at each moment) that collects mobile numbers for launch. Ads send
 people to it. The shop (cart, checkout, orders, returns) is in the code but hidden, and still needs its own design.
 
 ## Ground rules

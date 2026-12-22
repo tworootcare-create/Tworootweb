@@ -1,4 +1,3 @@
-import type { AdVersionKey } from "@palmpocket/core";
 import type { ProductKey } from "./Products";
 
 // The day on the dial. Hours are 24-hour numbers (8.5 is 8:30 am).
@@ -25,13 +24,10 @@ export const STOPS: readonly Stop[] = [
   { at: DAY_END, line: "Night routine, back at home." },
 ];
 
-/** Where the hand comes to rest on arrival, so an ad and its page match. */
-export const AD_HOUR: Record<AdVersionKey | "none", number> = {
-  none: 8.75,
-  commute: 8.75,
-  flight: 16.75,
-  gym: 19.25,
-};
+/** The visitor's own time of day, kept on the dial (night rests at PM or AM). */
+export function hourNow(now = new Date()) {
+  return clampHour(now.getHours() + now.getMinutes() / 60);
+}
 
 export const clampHour = (hour: number) =>
   Math.min(Math.max(hour, DAY_START), DAY_END);
@@ -49,9 +45,9 @@ export const stopAt = (hour: number): Stop =>
     Math.abs(stop.at - hour) < Math.abs(best.at - hour) ? stop : best,
   );
 
-/** "8:45 am", to the nearest five minutes. */
+/** "8:45 am", to the minute. */
 export function clockText(hour: number) {
-  const minutes = Math.round((hour * 60) / 5) * 5;
+  const minutes = Math.round(hour * 60);
   const h = Math.floor(minutes / 60);
   return `${h % 12 || 12}:${String(minutes % 60).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`;
 }
