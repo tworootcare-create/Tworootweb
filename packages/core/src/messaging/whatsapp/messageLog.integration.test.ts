@@ -13,7 +13,7 @@ describe.skipIf(!process.env.DATABASE_URL)(
     beforeAll(async () => {
       const older = await prisma.whatsAppMessage.create({
         data: {
-          purpose: "WAITLIST_JOINED",
+          purpose: "ORDER_CANCELLED",
           phone,
           status: "DELIVERED",
           createdAt: new Date(Date.now() - 60_000),
@@ -59,7 +59,7 @@ describe.skipIf(!process.env.DATABASE_URL)(
         page: 1,
         pageSize: 50,
         phoneEnding: ending,
-        purpose: "WAITLIST_JOINED",
+        purpose: "ORDER_CANCELLED",
       });
       expect(welcome.rows.map((r) => r.id)).toEqual([ids[0]]);
     });

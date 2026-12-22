@@ -71,7 +71,7 @@ export function sendOrderEmailsInBackground(orderId: string): void {
             contact: { email: order.contactEmail, phone: order.contactPhone },
             isPreorder: Boolean(order.preorder),
           }),
-          // Same verified address, shown as "Palm & Pocket Orders" (not Insiders).
+          // Same verified address, shown as "Palm & Pocket Orders".
           createEmailSender({
             ...process.env,
             EMAIL_FROM: asOrdersSender(process.env.EMAIL_FROM),
@@ -124,7 +124,7 @@ export function afterOrderConfirmed(orderId: string): void {
   }
 }
 
-/** "Palm & Pocket Insiders <insiders@x>" becomes "Palm & Pocket Orders <insiders@x>". */
+/** "Palm & Pocket <info@x>" becomes "Palm & Pocket Orders <info@x>". */
 function asOrdersSender(from: string | undefined): string | undefined {
   if (!from) return from;
   const address = /<([^>]+)>/.exec(from)?.[1] ?? from.trim();

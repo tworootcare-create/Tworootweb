@@ -32,18 +32,18 @@ const response = {
     },
     {
       id: "ins-1",
-      elementName: "pp_insidersv2",
+      elementName: "pp_order_shippedv2",
       languageCode: "en",
       category: "UTILITY",
       status: "APPROVED",
       templateType: "IMAGE",
       containerMeta: JSON.stringify({
-        data: "Hi {{1}}, your code is {{2}}.",
+        data: "Hi {{1}}, order {{2}} is on its way.",
         buttons: [
           {
             type: "URL",
-            text: "Share my Address",
-            url: "https://www.palmandpocket.com/insider/address?t={{1}}",
+            text: "Track my order",
+            url: "https://www.palmandpocket.com/account/orders/{{1}}",
           },
         ],
         mediaUrl: "https://fss.gupshup.io/0/public/card.jpeg",
@@ -51,7 +51,7 @@ const response = {
     },
     {
       id: "vid-1",
-      elementName: "welcomeinsiders",
+      elementName: "welcome_video",
       category: "MARKETING",
       status: "REJECTED",
       reason: "Looks like spam",
@@ -81,8 +81,8 @@ describe("parseGupshupTemplates", () => {
       header: "NONE",
       footer: "Expires in 10 minutes.",
     });
-    const insider = list.find((t) => t.id === "ins-1")!;
-    expect(insider).toMatchObject({
+    const shipped = list.find((t) => t.id === "ins-1")!;
+    expect(shipped).toMatchObject({
       bodyValues: 2,
       buttonValues: 1,
       header: "IMAGE",
@@ -122,29 +122,32 @@ describe("filling in values", () => {
       suggestTemplateValues("SIGN_IN_CODE", { bodyValues: 1, buttonValues: 1 }),
     ).toEqual(["code", "code"]);
     expect(
-      suggestTemplateValues("INSIDER_CODE", { bodyValues: 2, buttonValues: 1 }),
-    ).toEqual(["firstName", "insiderCode", "addressToken"]);
+      suggestTemplateValues("ORDER_CONFIRMED", {
+        bodyValues: 3,
+        buttonValues: 1,
+      }),
+    ).toEqual(["firstName", "orderNumber", "orderTotal", "orderNumber"]);
     expect(
-      suggestTemplateValues("WAITLIST_JOINED", {
+      suggestTemplateValues("ORDER_CANCELLED", {
         bodyValues: 1,
         buttonValues: 0,
       }),
     ).toEqual(["firstName"]);
     // More blanks than the usual values: the next things it can fill.
     expect(
-      suggestTemplateValues("WAITLIST_JOINED", {
+      suggestTemplateValues("ORDER_CANCELLED", {
         bodyValues: 3,
         buttonValues: 1,
       }),
-    ).toEqual(["firstName", "insiderCode", "addressLink", "addressToken"]);
+    ).toEqual(["firstName", "orderNumber", "fullName", "orderNumber"]);
   });
 
   it("knows when the category fits", () => {
     expect(categoryFits("SIGN_IN_CODE", "AUTHENTICATION")).toBe(true);
     expect(categoryFits("SIGN_IN_CODE", "MARKETING")).toBe(false);
-    expect(categoryFits("WAITLIST_JOINED", "MARKETING")).toBe(true);
-    expect(categoryFits("INSIDER_CODE", "UTILITY")).toBe(true);
-    expect(categoryFits("INSIDER_CODE", "AUTHENTICATION")).toBe(false);
+    expect(categoryFits("CHECKOUT_REMINDER", "MARKETING")).toBe(true);
+    expect(categoryFits("ORDER_CONFIRMED", "UTILITY")).toBe(true);
+    expect(categoryFits("ORDER_CONFIRMED", "AUTHENTICATION")).toBe(false);
   });
 });
 
@@ -196,9 +199,9 @@ describe("templateFitFor", () => {
   };
 
   it("accepts an approved template in the right category", () => {
-    expect(templateFitFor("INSIDER_CODE", ok)).toBe("OK");
+    expect(templateFitFor("ORDER_CONFIRMED", ok)).toBe("OK");
     expect(
-      templateFitFor("INSIDER_CODE", { ...ok, category: "MARKETING" }),
+      templateFitFor("ORDER_CONFIRMED", { ...ok, category: "MARKETING" }),
     ).toBe("OK");
     expect(
       templateFitFor("SIGN_IN_CODE", {
@@ -210,17 +213,17 @@ describe("templateFitFor", () => {
   });
 
   it("says why a template can't be used", () => {
-    expect(templateFitFor("INSIDER_CODE", { ...ok, status: "PENDING" })).toBe(
-      "NOT_APPROVED",
-    );
-    expect(templateFitFor("INSIDER_CODE", { ...ok, status: "REJECTED" })).toBe(
-      "NOT_APPROVED",
-    );
+    expect(
+      templateFitFor("ORDER_CONFIRMED", { ...ok, status: "PENDING" }),
+    ).toBe("NOT_APPROVED");
+    expect(
+      templateFitFor("ORDER_CONFIRMED", { ...ok, status: "REJECTED" }),
+    ).toBe("NOT_APPROVED");
     expect(templateFitFor("SIGN_IN_CODE", { ...ok, header: "NONE" })).toBe(
       "WRONG_CATEGORY",
     );
     expect(
-      templateFitFor("INSIDER_CODE", { ...ok, header: "UNSUPPORTED" }),
+      templateFitFor("ORDER_CONFIRMED", { ...ok, header: "UNSUPPORTED" }),
     ).toBe("UNSUPPORTED_HEADER");
   });
 
@@ -230,14 +233,14 @@ describe("templateFitFor", () => {
       category: "MARKETING",
       templateType: "VIDEO",
     };
-    expect(templateFitMessage("INSIDER_CODE", t, "NOT_APPROVED")).toMatch(
+    expect(templateFitMessage("ORDER_CONFIRMED", t, "NOT_APPROVED")).toMatch(
       /hasn't approved/,
     );
     expect(templateFitMessage("SIGN_IN_CODE", t, "WRONG_CATEGORY")).toMatch(
       /authentication/,
     );
-    expect(templateFitMessage("INSIDER_CODE", t, "UNSUPPORTED_HEADER")).toMatch(
-      /video/,
-    );
+    expect(
+      templateFitMessage("ORDER_CONFIRMED", t, "UNSUPPORTED_HEADER"),
+    ).toMatch(/video/);
   });
 });

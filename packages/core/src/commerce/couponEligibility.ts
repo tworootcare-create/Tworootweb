@@ -2,13 +2,9 @@ import { prisma, type Prisma } from "@palmpocket/database";
 import { toMinorUnits } from "../catalog/helpers";
 import { variantLabelOf } from "./variantLabel";
 import { validateDiscountRuleConfig } from "../discounts/discountRuleConfig";
-import { isInsiderCodeFormat, normalizeCode } from "../insiders/insiderCode";
+import { normalizeCode } from "./couponCode";
 import type { DiscountGive, PricingCoupon } from "../pricing/engine";
-import {
-  countPlacedOrders,
-  type CustomerIdentity,
-  type InsiderStatus,
-} from "./customerIdentity";
+import { countPlacedOrders, type CustomerIdentity } from "./customerIdentity";
 
 /**
  * Turns codes a customer typed (plus automatic offers) into coupons the
@@ -21,18 +17,10 @@ import {
  */
 
 export type CodeProblem =
-  | "NOT_VALID"
-  | "SIGN_IN_REQUIRED"
-  | "FIRST_ORDER_ONLY"
-  | "INSIDERS_ONLY"
-  | "ALREADY_USED"
-  | "INSIDER_CODE_NOT_YOURS"
-  | "INSIDER_SIGN_IN";
+  "NOT_VALID" | "SIGN_IN_REQUIRED" | "FIRST_ORDER_ONLY" | "ALREADY_USED";
 
 export interface CodeCheck {
   code: string;
-  /** Set when the code is the customer's own Insider code. */
-  isInsiderCode?: boolean;
   problem?: CodeProblem;
 }
 
@@ -249,7 +237,6 @@ export async function countCouponUsesBy(
 async function audienceProblem(
   coupon: CouponWithRules,
   identity: CustomerIdentity | null,
-  insider: InsiderStatus | null,
 ): Promise<CodeProblem | null> {
   switch (coupon.audience) {
     case "EVERYONE":
@@ -259,9 +246,6 @@ async function audienceProblem(
       return (await countPlacedOrders(identity)) > 0
         ? "FIRST_ORDER_ONLY"
         : null;
-    case "INSIDERS":
-      if (!identity) return "SIGN_IN_REQUIRED";
-      return insider ? null : "INSIDERS_ONLY";
     case "SPECIFIC": {
       if (!identity) return "SIGN_IN_REQUIRED";
       const allowed = new Set(
@@ -298,42 +282,22 @@ async function usageProblem(
 export interface EligibleCoupons {
   coupons: PricingCoupon[];
   checks: CodeCheck[];
-  /** The customer typed their own Insider code. */
-  insiderCodeEntered: boolean;
 }
 
 export async function resolveCoupons(input: {
   codes: readonly string[];
   identity: CustomerIdentity | null;
-  insider: InsiderStatus | null;
   now?: Date;
 }): Promise<EligibleCoupons> {
   const now = input.now ?? new Date();
   const coupons: PricingCoupon[] = [];
   const checks: CodeCheck[] = [];
-  let insiderCodeEntered = false;
   const seen = new Set<string>();
 
   for (const raw of input.codes) {
     const code = normalizeCode(raw);
     if (seen.has(code)) continue;
     seen.add(code);
-
-    if (isInsiderCodeFormat(code)) {
-      if (!input.identity) {
-        checks.push({ code, isInsiderCode: true, problem: "INSIDER_SIGN_IN" });
-      } else if (input.insider?.code === code) {
-        insiderCodeEntered = true;
-        checks.push({ code, isInsiderCode: true });
-      } else {
-        checks.push({
-          code,
-          isInsiderCode: true,
-          problem: "INSIDER_CODE_NOT_YOURS",
-        });
-      }
-      continue;
-    }
 
     if (!CODE_PATTERN.test(code)) {
       checks.push({ code, problem: "NOT_VALID" });
@@ -348,7 +312,7 @@ export async function resolveCoupons(input: {
       continue;
     }
     const problem =
-      (await audienceProblem(coupon, input.identity, input.insider)) ??
+      (await audienceProblem(coupon, input.identity)) ??
       (await usageProblem(coupon, input.identity));
     const pricing = toPricingCoupon(
       coupon,
@@ -379,32 +343,30 @@ export async function resolveCoupons(input: {
   const autoFreeItems = await loadFreeItemInfo(autos);
   for (const coupon of autos) {
     if (coupons.some((c) => c.id === coupon.id)) continue;
-    if (await audienceProblem(coupon, input.identity, input.insider)) continue;
+    if (await audienceProblem(coupon, input.identity)) continue;
     if (await usageProblem(coupon, input.identity)) continue;
     const pricing = toPricingCoupon(coupon, "auto", autoFreeItems);
     if (pricing) coupons.push(pricing);
   }
 
-  return { coupons, checks, insiderCodeEntered };
+  return { coupons, checks };
 }
 
 /**
  * Automatic offers the shop shows before anyone signs in: on product pages,
  * cards, search and the comparison table (owner, 2026-12-10: one price per
- * product, every discount set on Coupons and discounts). `everyone` are
- * offers for all shoppers; `insiders` adds the ones only Insiders get, for
- * the Insider price line. Offers for first orders or named people, and used-up
- * ones, are left out: the bag still applies them once it knows who's buying.
+ * product, every discount set on Coupons and discounts): offers for all
+ * shoppers. Offers for first orders or named people, and used-up ones, are
+ * left out: the bag still applies them once it knows who's buying.
  */
-export async function listShopOffers(now = new Date()): Promise<{
-  everyone: PricingCoupon[];
-  insiders: PricingCoupon[];
-}> {
+export async function listShopOffers(
+  now = new Date(),
+): Promise<PricingCoupon[]> {
   const autos = await prisma.coupon.findMany({
     where: {
       autoApply: true,
       isActive: true,
-      audience: { in: ["EVERYONE", "INSIDERS"] },
+      audience: "EVERYONE",
       OR: [{ startsAt: null }, { startsAt: { lte: now } }],
       AND: [{ OR: [{ endsAt: null }, { endsAt: { gt: now } }] }],
     },
@@ -413,14 +375,11 @@ export async function listShopOffers(now = new Date()): Promise<{
     take: 20,
   });
   const freeItems = await loadFreeItemInfo(autos);
-  const everyone: PricingCoupon[] = [];
-  const insiders: PricingCoupon[] = [];
+  const offers: PricingCoupon[] = [];
   for (const coupon of autos) {
     if (await usageProblem(coupon, null)) continue;
     const pricing = toPricingCoupon(coupon, "auto", freeItems);
-    if (!pricing) continue;
-    insiders.push(pricing);
-    if (coupon.audience === "EVERYONE") everyone.push(pricing);
+    if (pricing) offers.push(pricing);
   }
-  return { everyone, insiders };
+  return offers;
 }

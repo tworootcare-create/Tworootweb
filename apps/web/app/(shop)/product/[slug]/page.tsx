@@ -54,7 +54,7 @@ import { ProductOffers } from "@/_components/ProductOffers";
 
 // Client feedback 2026-12-09 (annotated screenshots, plus the mat content
 // sheet) reworked the info panel: rating only with this product's own
-// reviews, name then title line, price block (MRP, % off, Insider price),
+// reviews, name then title line, price block (MRP, % off),
 // feature chips, Add to cart plus Pre-order now / Buy now, warranty line,
 // pre-order line, score bars, then Description (bullets), Material and
 // specs, Who it's for, Care, Shipping and returns. Below: trust strip,
@@ -163,18 +163,6 @@ export default async function ProductPage({
         selling: money(price.selling),
         mrp: price.mrp ? money(price.mrp) : null,
         percentOff: price.percentOff,
-        insider: price.insider < price.selling ? money(price.insider) : null,
-        insiderPercent: price.insiderPercent,
-        insiderNote: price.insiderNote,
-        insiderPercentOff:
-          price.insider < price.selling
-            ? Math.round(
-                ((Math.max(price.mrp ?? 0, price.selling) - price.insider) /
-                  Math.max(price.mrp ?? 0, price.selling)) *
-                  100,
-              )
-            : 0,
-        fullPrice: money(Math.max(price.mrp ?? 0, price.selling)),
       },
     ]),
   );

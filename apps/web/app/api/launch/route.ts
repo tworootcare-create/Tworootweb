@@ -1,6 +1,6 @@
 import {
   adVersionOf,
-  checkWaitlistRateLimit,
+  checkLaunchRateLimit,
   getClientIp,
   getCurrentConsentVersion,
   joinLaunchList,
@@ -39,7 +39,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, alreadyJoined: true });
 
   const ip = getClientIp(request) ?? undefined;
-  const { allowed } = await checkWaitlistRateLimit(ip ?? "unknown");
+  const { allowed } = await checkLaunchRateLimit(ip ?? "unknown");
   if (!allowed)
     return NextResponse.json(
       { ok: false, reason: "RATE_LIMITED" },

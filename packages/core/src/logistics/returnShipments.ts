@@ -5,7 +5,7 @@ import type { AuditActor } from "../admin/types";
 import { toMinorUnits } from "../catalog/helpers";
 import type { AddressSnapshot } from "../commerce/orders";
 import { getStoreSettings } from "../commerce/storeSettings";
-import { depsOf, type IthinkDeps } from "./cardShipments";
+import { depsOf, type IthinkDeps } from "./ithinkDeps";
 import {
   cancelIthinkParcel,
   findIthinkParcel,

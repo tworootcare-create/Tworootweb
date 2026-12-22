@@ -2,28 +2,18 @@ import { prisma } from "@palmpocket/database";
 import { toMinorUnits } from "../catalog/helpers";
 import { getStoreSettings } from "../commerce/storeSettings";
 import { variantLabelOf } from "../commerce/variantLabel";
-import {
-  getInsiderDefaultPercent,
-  getInsiderStackMode,
-  type InsiderStackMode,
-} from "../insiders/insiderTiers";
 import { priceCart } from "../pricing/engine";
-import { lapPricingFor } from "./campaign";
-
-export { insiderExtraText } from "./journeyText";
 
 /**
- * The "Pre-order journey" table in admin: what each tier gives, what
- * Insiders get on top, and what a customer pays for one product. Uses the
- * same pricing engine as checkout, with the form's unsaved tiers, so staff
- * see the effect of an edit before saving.
+ * The "Pre-order journey" table in admin: what each tier gives and what a
+ * customer pays for one product. Uses the same pricing engine as checkout,
+ * with the form's unsaved tiers, so staff see the effect of an edit before
+ * saving.
  */
 
 export interface JourneyTierInput {
   label: string;
   percent: number;
-  /** Insider week: only Insiders can pre-order, at this percent only. */
-  insidersOnly?: boolean;
 }
 
 export interface JourneyPrice {
@@ -37,14 +27,7 @@ export interface JourneyPreview {
   productName: string;
   /** Normal price of one item, paise. */
   price: number;
-  insiderPercent: number;
-  insiderMode: InsiderStackMode;
-  tiers: {
-    label: string;
-    /** Null in an Insiders-only lap: the public can't pre-order then. */
-    everyone: JourneyPrice | null;
-    insider: JourneyPrice;
-  }[];
+  tiers: { label: string; price: JourneyPrice }[];
 }
 
 export async function previewPreorderJourney(input: {
@@ -56,18 +39,10 @@ export async function previewPreorderJourney(input: {
     include: { product: true },
   });
   if (!variant) return null;
-  const [settings, insiderMode, insiderPercent] = await Promise.all([
-    getStoreSettings(),
-    getInsiderStackMode(),
-    getInsiderDefaultPercent(),
-  ]);
+  const settings = await getStoreSettings();
   const price = toMinorUnits(variant.price);
 
-  function priceFor(tier: JourneyTierInput, insider: boolean): JourneyPrice {
-    const lap = lapPricingFor(
-      { insidersOnly: Boolean(tier.insidersOnly) },
-      insider,
-    );
+  function priceFor(tier: JourneyTierInput): JourneyPrice {
     const pricing = priceCart({
       lines: [
         {
@@ -79,12 +54,8 @@ export async function previewPreorderJourney(input: {
           quantity: 1,
         },
       ],
-      insider: insider && lap.insiderExtra ? { percent: insiderPercent } : null,
-      insiderMode,
       orderKind: "PREORDER",
-      preorder: lap.lapApplies
-        ? { percent: tier.percent, label: tier.label }
-        : null,
+      preorder: { percent: tier.percent, label: tier.label },
       coupons: [],
       paymentMethod: "RAZORPAY",
       shipping: {
@@ -102,12 +73,9 @@ export async function previewPreorderJourney(input: {
       ? `${variant.product.name} (${label})`
       : variant.product.name,
     price,
-    insiderPercent,
-    insiderMode,
     tiers: input.tiers.map((tier) => ({
       label: tier.label,
-      everyone: tier.insidersOnly ? null : priceFor(tier, false),
-      insider: priceFor(tier, true),
+      price: priceFor(tier),
     })),
   };
 }

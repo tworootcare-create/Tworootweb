@@ -11,9 +11,7 @@ import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { ProductImage } from "@/_components/ProductImage";
 import { codeMessage, rupees } from "../../../lib/messages/commerce";
-import { InsiderBox } from "./InsiderBox";
 import { BagPay } from "./BagPay";
-import { looksLikeInsiderId } from "./SignInPanel";
 import { useCart } from "./CartProvider";
 import { QuickAddButton } from "./QuickAddButton";
 import { EdgeTab } from "../EdgeTab";
@@ -100,7 +98,7 @@ function Line({ line }: { line: CartLineView }) {
               </p>
             ) : null}
           </div>
-          {/* The price after discounts (Insider, lap, offers), with the
+          {/* The price after discounts (lap, offers), with the
               price before them struck through (owner, 2026-12-10). */}
           <p className="flex shrink-0 flex-col items-end text-right font-display text-[length:max(0.875rem,12px)] font-semibold text-brand-blue">
             {line.discount > 0 ? (
@@ -253,7 +251,7 @@ export function CodeBox() {
   const inputId = useId();
   if (!cart) return null;
 
-  const visibleCodes = cart.codes.filter((code) => !code.isInsiderCode);
+  const visibleCodes = cart.codes;
   return (
     <div className="flex flex-col gap-2">
       {visibleCodes.map((code) => (
@@ -286,12 +284,6 @@ export function CodeBox() {
           onSubmit={async (event) => {
             event.preventDefault();
             if (!value.trim()) return;
-            if (looksLikeInsiderId(value)) {
-              setMessage(
-                "That's an Insider ID. Log in with it in the Insider box below.",
-              );
-              return;
-            }
             const result = await applyCode(value.trim());
             setMessage(result.ok ? null : (result.message ?? null));
             if (result.ok) {
@@ -579,7 +571,7 @@ export function CartDrawer() {
             </div>
             <div className="relative flex shrink-0 flex-col gap-3 border-t border-brand-blue bg-brand-beige px-6 py-5 desk:px-8">
               {/* A round tab on the dividing line folds the details (codes,
-                  totals, gift, Insider box) away, leaving the checkout button,
+                  totals, gift) away, leaving the checkout button,
                   which carries the total (owner, 2026-12-11). */}
               <EdgeTab
                 pointing={detailsOpen ? "down" : "up"}
@@ -590,7 +582,7 @@ export function CartDrawer() {
                 onActivate={() => setDetailsOpen((open) => !open)}
                 className="absolute left-1/2 top-0 z-10 -translate-x-1/2 -translate-y-1/2"
               />
-              {/* Codes, totals and the Insider box scroll on their own when
+              {/* Codes and totals scroll on their own when
                   they're taller than about half a phone screen, so the bag
                   items above and the button below stay in view. */}
               <div
@@ -598,14 +590,8 @@ export function CartDrawer() {
               >
                 <CodeBox />
                 <Totals />
-                <InsiderBox />
               </div>
-              {cart.canCheckout ||
-              (cart.insidersOnly &&
-                cart.lines.length > 0 &&
-                cart.lines.every((line) => line.issue === null)) ? (
-                // Insider week: an Insider who isn't signed in yet signs in
-                // at checkout; anyone else gets the Insiders pop-up there.
+              {cart.canCheckout ? (
                 // How to pay, and paying from here when we can (BagPay).
                 <BagPay cart={cart} onLeave={close} />
               ) : (

@@ -31,7 +31,7 @@ import { EmailSender } from "./_send";
 import { RetryFailed } from "./_retry";
 
 // Email (owner, 2026-12-14): send an email designed elsewhere (uploaded
-// HTML) to Insiders, customers and newsletter subscribers, and see what was
+// HTML) to customers and newsletter subscribers, and see what was
 // sent. Rules for who may get what live in core email/contacts.ts.
 const TABS = [
   { id: "send", label: "New email" },
@@ -54,7 +54,7 @@ export default async function EmailPage({
     <main className="flex flex-col gap-6">
       <PageHeader
         title="Email"
-        description="Send an email designed elsewhere to Insiders, customers and newsletter subscribers. Upload its HTML and images, pick people, send yourself a test, then send."
+        description="Send an email designed elsewhere to customers and newsletter subscribers. Upload its HTML and images, pick people, send yourself a test, then send."
       />
       <AdminTabLinks basePath="/email" tabs={TABS} active={tab} />
       {tab === "send" ? (

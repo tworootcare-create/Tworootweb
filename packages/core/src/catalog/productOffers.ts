@@ -14,12 +14,12 @@ import { getStorefront } from "../preorders/storefront";
 
 /**
  * The "Offers & gifts" row on a product page (owner, 2026-12-14, Nykaa-style
- * reference): the live lap's gift, the Insider gift, and coupons staff ticked
+ * reference): the live lap's gift and coupons staff ticked
  * "Show on product pages". Same rules as the bag: dates, on/off, uses left,
  * which products and which kind of order a code covers. Nothing personal:
  * codes for named people and credits never show, and a gift with no stock
  * hides instead of promising a box we can't send. Everyone sees the same row
- * (the page is prebuilt); Insiders-only items show with a lock.
+ * (the page is prebuilt).
  *
  * Plain strings only: the result is cached with unstable_cache.
  */
@@ -35,8 +35,6 @@ export interface ProductOffer {
   imageUrl: string | null;
   /** The code to copy, for typed codes. */
   code: string | null;
-  /** Set when only some shoppers get it ("Insiders only"). */
-  locked: string | null;
 }
 
 const DATE = { month: "short" } as const;
@@ -91,7 +89,7 @@ export async function listProductOffers(
       showOnProductPage: true,
       isActive: true,
       kind: "STANDARD",
-      audience: { in: ["EVERYONE", "INSIDERS", "FIRST_ORDER"] },
+      audience: { in: ["EVERYONE", "FIRST_ORDER"] },
       appliesTo: { in: [orderKind, "BOTH"] },
       OR: [{ startsAt: null }, { startsAt: { lte: now } }],
       AND: [{ OR: [{ endsAt: null }, { endsAt: { gt: now } }] }],
@@ -102,9 +100,7 @@ export async function listProductOffers(
   });
 
   const gifts = await giftsInStock(
-    [tier?.giftVariantId, tier ? campaign?.insiderGiftVariantId : null].filter(
-      (id): id is string => Boolean(id),
-    ),
+    tier?.giftVariantId ? [tier.giftVariantId] : [],
   );
   const offers: ProductOffer[] = [];
 
@@ -122,25 +118,8 @@ export async function listProductOffers(
         tag: "Free",
         imageUrl: gift.imageUrl,
         code: null,
-        locked: tier.insidersOnly ? "Insiders only" : null,
       });
   }
-  const insiderGiftId = tier ? campaign?.insiderGiftVariantId : null;
-  if (insiderGiftId) {
-    const gift = gifts.get(insiderGiftId);
-    if (gift)
-      offers.push({
-        id: `insider-${insiderGiftId}`,
-        kind: "GIFT",
-        title: gift.label,
-        detail: "Insider gift with your pre-order",
-        tag: "Free",
-        imageUrl: gift.imageUrl,
-        code: null,
-        locked: "Insiders only",
-      });
-  }
-
   const freeItems = await loadFreeItemInfo(coupons);
   for (const coupon of coupons) {
     if (
@@ -196,7 +175,6 @@ export async function listProductOffers(
             ?.imageUrl ?? null)
         : null,
       code: auto ? null : code,
-      locked: coupon.audience === "INSIDERS" ? "Insiders only" : null,
     });
   }
   return offers;

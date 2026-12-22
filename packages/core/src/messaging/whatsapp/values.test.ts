@@ -1,5 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { insiderMessageValues } from "./memberValues";
+import { describe, expect, it } from "vitest";
 import {
   WHATSAPP_PURPOSE_LIST,
   buildTemplateParams,
@@ -43,19 +42,16 @@ describe("the one list of WhatsApp values", () => {
     }
   });
 
-  it("lets the welcome use the code, links and dates, not order values", () => {
+  it("lets an order message use order values and links, not the sign-in code", () => {
     for (const key of [
       "firstName",
-      "insiderCode",
-      "addressLink",
-      "addressToken",
-      "insidersLink",
+      "orderNumber",
+      "siteLink",
       "preorderDate",
-      "publicLaunchDate",
     ]) {
-      expect(isAllowedVariable("WAITLIST_JOINED", key)).toBe(true);
+      expect(isAllowedVariable("ORDER_CONFIRMED", key)).toBe(true);
     }
-    expect(isAllowedVariable("WAITLIST_JOINED", "orderNumber")).toBe(false);
+    expect(isAllowedVariable("ORDER_CONFIRMED", "code")).toBe(false);
     expect(isAllowedVariable("SIGN_IN_CODE", "firstName")).toBe(false);
   });
 
@@ -79,7 +75,7 @@ describe("same text for everyone", () => {
     expect(
       checkWhatsAppTemplate({
         ...base,
-        purpose: "WAITLIST_JOINED",
+        purpose: "ORDER_CONFIRMED",
         variables: ["firstName", fixedTextEntry("  ")],
       }),
     ).toBe("Type the text for every blank set to “Same text for everyone”.");
@@ -89,48 +85,9 @@ describe("same text for everyone", () => {
     expect(
       checkWhatsAppTemplate({
         ...base,
-        purpose: "WAITLIST_JOINED",
+        purpose: "ORDER_CONFIRMED",
         variables: ["code"],
       }),
     ).toBe("“The 6-digit sign-in code” can't be filled in for this message.");
-  });
-});
-
-describe("insiderMessageValues", () => {
-  afterEach(() => vi.unstubAllEnvs());
-
-  it("fills the member's name, code and address links", () => {
-    vi.stubEnv("INSIDER_LINK_SECRET", "a-long-enough-test-secret-value-123");
-    vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://www.palmandpocket.com/");
-    const values = insiderMessageValues({
-      id: "entry1",
-      fullName: "Priya Sharma",
-      email: "p@example.com",
-      insiderCode: "PAL4821",
-    });
-    expect(values).toMatchObject({
-      firstName: "Priya",
-      fullName: "Priya Sharma",
-      email: "p@example.com",
-      insiderCode: "PAL4821",
-    });
-    expect(values.addressToken).toMatch(/^entry1\./);
-    expect(values.addressLink).toMatch(
-      /^https:\/\/www\.palmandpocket\.com\/insider\/address\?t=entry1/,
-    );
-  });
-
-  it("leaves the links out without the secret", () => {
-    vi.stubEnv("INSIDER_LINK_SECRET", "");
-    const values = insiderMessageValues({
-      id: "entry1",
-      fullName: "Priya",
-      email: null,
-      insiderCode: null,
-    });
-    expect(values.addressLink).toBeUndefined();
-    expect(
-      buildTemplateParams(["firstName", "addressLink"], values),
-    ).toBeNull();
   });
 });

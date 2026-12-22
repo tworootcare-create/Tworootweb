@@ -2,7 +2,7 @@ import { prisma } from "@palmpocket/database";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   createCampaign,
-  getInsiderWhatsAppStats,
+  getCampaignWhatsAppStats,
   planCampaign,
   sendCampaignBatch,
   undeliverablePhones,
@@ -18,34 +18,25 @@ const config = {
 };
 const context = {
   siteUrl: "https://www.palmandpocket.com",
-  secret: "test-insider-link-secret-at-least-32-chars",
 };
 
 describe.skipIf(!process.env.DATABASE_URL)(
-  "Insiders WhatsApp campaigns (dev DB)",
+  "WhatsApp campaigns (dev DB)",
   { timeout: 30000 },
   () => {
     const tag = crypto.randomUUID().slice(0, 8);
     const templateName = `test_campaign_${tag}`;
-    const ids: string[] = [];
     const phones: string[] = [];
     const customerIds: string[] = [];
     let staffId: string;
 
-    async function member(name: string, code: string | null) {
+    async function member(name: string | null) {
       const phone = `+9196${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`;
       phones.push(phone);
-      const row = await prisma.waitlistEntry.create({
-        data: {
-          fullName: name,
-          email: `campaign-${crypto.randomUUID()}@example.test`,
-          phone,
-          consentVersion: "test",
-          insiderCode: code,
-        },
-      });
-      ids.push(row.id);
-      return row;
+      const row = await prisma.customer.create({ data: { phone, name } });
+      customerIds.push(row.id);
+      await recordWhatsAppMarketingConsent(row.id);
+      return { ...row, phone };
     }
 
     beforeAll(async () => {
@@ -57,9 +48,9 @@ describe.skipIf(!process.env.DATABASE_URL)(
         },
       });
       staffId = staff.id;
-      await member("Ready One", `TC${tag.slice(0, 4)}1`);
-      await member("No Code", null);
-      const stopped = await member("Said Stop", `TC${tag.slice(0, 4)}2`);
+      await member("Ready One");
+      await member(null);
+      const stopped = await member("Said Stop");
       await prisma.whatsAppOptOut.create({
         data: { phone: stopped.phone, source: "reply_stop" },
       });
@@ -73,7 +64,6 @@ describe.skipIf(!process.env.DATABASE_URL)(
       await prisma.whatsAppOptOut.deleteMany({
         where: { phone: { in: phones } },
       });
-      await prisma.waitlistEntry.deleteMany({ where: { id: { in: ids } } });
       await prisma.consentLog.deleteMany({
         where: { customerId: { in: customerIds } },
       });
@@ -82,16 +72,16 @@ describe.skipIf(!process.env.DATABASE_URL)(
       await prisma.staffUser.delete({ where: { id: staffId } });
     });
 
-    it("plans, sends, skips STOP and missing codes, and finds repeats", async () => {
+    it("plans, sends, skips STOP and missing names, and finds repeats", async () => {
       const selection = { mode: "picked" as const, keys: phones.slice(0, 3) };
       const fill = [
         { kind: "firstName" as const },
-        { kind: "insiderCode" as const },
+        { kind: "fullName" as const },
       ];
       const plan = await planCampaign({
         selection,
         templateName,
-        category: "UTILITY",
+        category: "MARKETING",
         fill,
         context,
         allowRepeat: false,
@@ -104,11 +94,11 @@ describe.skipIf(!process.env.DATABASE_URL)(
           template: {
             id: "tpl-1",
             name: templateName,
-            category: "UTILITY",
+            category: "MARKETING",
             language: "en",
-            bodyText: "Hi {{1}}, code {{2}}",
+            bodyText: "Hi {{1}}, this is for {{2}}",
           },
-          fill: [{ kind: "firstName" }, { kind: "insiderCode" }],
+          fill: [{ kind: "firstName" }, { kind: "fullName" }],
           headerImageUrl: null,
           selection,
           plannedCount: plan.keys.length,
@@ -117,7 +107,7 @@ describe.skipIf(!process.env.DATABASE_URL)(
       );
 
       const sentParams: string[] = [];
-      // Sends to all three: the batch checks STOP and missing codes again.
+      // Sends to all three: the batch checks STOP and missing names again.
       const result = await sendCampaignBatch(
         campaign.id,
         phones.slice(0, 3),
@@ -140,7 +130,7 @@ describe.skipIf(!process.env.DATABASE_URL)(
       expect(result).toEqual({ sent: 1, failed: 0, skipped: 2 });
       expect(JSON.parse(sentParams[0]!)).toEqual({
         id: "tpl-1",
-        params: ["Ready", `TC${tag.slice(0, 4)}1`],
+        params: ["Ready", "Ready One"],
       });
       const logged = await prisma.whatsAppMessage.findFirstOrThrow({
         where: { campaignId: campaign.id },
@@ -149,13 +139,13 @@ describe.skipIf(!process.env.DATABASE_URL)(
         purpose: "CAMPAIGN",
         status: "SENT",
         templateName,
-        waitlistEntryId: ids[0],
+        customerId: customerIds[0],
       });
 
       const base = {
         selection,
         templateName,
-        category: "UTILITY",
+        category: "MARKETING",
         fill,
         context,
       };
@@ -191,33 +181,26 @@ describe.skipIf(!process.env.DATABASE_URL)(
       const id = customerIds[customerIds.length - 2]!;
       expect(await recordWhatsAppMarketingConsent(id)).toBe(false);
     });
-    it("counts Insider WhatsApps by status and lists failure reasons", async () => {
+    it("counts admin WhatsApps by status and lists failure reasons", async () => {
       const since = new Date(Date.now() - 1000);
-      const before = await getInsiderWhatsAppStats({ since });
+      const before = await getCampaignWhatsAppStats({ since });
       await prisma.whatsAppMessage.createMany({
         data: [
           { purpose: "CAMPAIGN", phone: phones[0]!, status: "READ" },
+          { purpose: "CAMPAIGN", phone: phones[0]!, status: "DELIVERED" },
           {
-            purpose: "WAITLIST_JOINED",
-            phone: phones[0]!,
-            status: "DELIVERED",
-          },
-          {
-            purpose: "INSIDER_CODE",
+            purpose: "CAMPAIGN",
             phone: phones[0]!,
             status: "FAILED",
             failureReason: `Test failure ${tag}`,
           },
         ],
       });
-      const after = await getInsiderWhatsAppStats({ since });
+      const after = await getCampaignWhatsAppStats({ since });
       expect(after.all.total - before.all.total).toBe(3);
       expect(after.all.READ - before.all.READ).toBe(1);
       expect(after.all.FAILED - before.all.FAILED).toBe(1);
-      expect(
-        after.byPurpose.WAITLIST_JOINED.DELIVERED -
-          before.byPurpose.WAITLIST_JOINED.DELIVERED,
-      ).toBe(1);
+      expect(after.all.DELIVERED - before.all.DELIVERED).toBe(1);
       expect(after.topFailures.map((f) => f.message)).toContain(
         `Test failure ${tag}`,
       );
@@ -251,7 +234,7 @@ describe.skipIf(!process.env.DATABASE_URL)(
 
     it("counts Meta's holds apart from failures and keeps the code", async () => {
       const since = new Date(Date.now() - 1000);
-      const before = await getInsiderWhatsAppStats({ since });
+      const before = await getCampaignWhatsAppStats({ since });
       const held = await prisma.whatsAppMessage.create({
         data: {
           purpose: "CAMPAIGN",
@@ -272,7 +255,7 @@ describe.skipIf(!process.env.DATABASE_URL)(
         where: { id: held.id },
       });
       expect(row.failureCode).toBe("131049");
-      const after = await getInsiderWhatsAppStats({ since });
+      const after = await getCampaignWhatsAppStats({ since });
       expect(after.all.held - before.all.held).toBe(1);
       expect(after.all.FAILED - before.all.FAILED).toBe(0);
       expect(after.topFailures.map((f) => f.code)).not.toContain("131049");
@@ -293,7 +276,7 @@ describe.skipIf(!process.env.DATABASE_URL)(
       const plan = await planCampaign({
         selection: { mode: "picked", keys: [phone] },
         templateName,
-        category: "UTILITY",
+        category: "MARKETING",
         fill: [],
         context,
         allowRepeat: true,

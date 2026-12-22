@@ -40,7 +40,6 @@ export function dismissPreorderPopup() {
 }
 const SKIP_PREFIXES = [
   "/ontheway",
-  "/insider",
   "/privacy",
   "/terms",
   "/checkout",
@@ -73,11 +72,7 @@ function Body({
 }) {
   const live = status.tiers[status.liveIndex]!;
   const gift = giftParts(live.giftLabel);
-  const insiderExtra =
-    !live.insidersOnly && status.insiderPercent > 0
-      ? status.insiderPercent
-      : null;
-  const tag = `${live.insidersOnly ? "Insiders only" : live.label} · ${lapDates(live)}`;
+  const tag = `${live.label} · ${lapDates(live)}`;
 
   return (
     <div className="relative flex w-full flex-col gap-3 rounded-[1.875rem] bg-brand-green px-5 pb-5 pt-4 text-brand-blue desk:w-[34rem] desk:gap-4 desk:rounded-[1.875rem] desk:px-8 desk:pb-7 desk:pt-6">
@@ -140,23 +135,7 @@ function Body({
       </div>
 
       <div className="relative mt-2">
-        {insiderExtra ? (
-          <span className="absolute -top-4 right-3 z-10 flex rotate-[2deg] items-center gap-2 rounded-md bg-brand-purple px-3 py-1 text-brand-blue shadow-[0_0.25rem_0.75rem_rgba(22,24,69,0.25)]">
-            <span className="font-grotesk text-[length:max(0.625rem,9px)] font-bold uppercase leading-tight tracking-[0.08em]">
-              Insiders
-              <br />
-              only
-            </span>
-            <span className="font-display text-[length:max(1rem,13px)] font-bold uppercase leading-none">
-              +{insiderExtra}% extra discount
-            </span>
-          </span>
-        ) : null}
-        {/* The sticker hangs about 1.25rem into the card: extra room on top
-            keeps it off the lap line (it covered "Tier 1" on phones). */}
-        <div
-          className={`flex items-center gap-4 rounded-[1.25rem] bg-brand-blue px-4 pb-4 text-brand-beige desk:px-6 ${insiderExtra ? "pt-[2.25rem]" : "pt-4"}`}
-        >
+        <div className="flex items-center gap-4 rounded-[1.25rem] bg-brand-blue px-4 pb-4 pt-4 text-brand-beige desk:px-6">
           <GiftIcon className="size-10 shrink-0 text-brand-green desk:size-12" />
           <div className="flex min-w-0 flex-col gap-1.5">
             <span className="w-fit rounded-md bg-brand-green px-2 py-0.5 font-grotesk text-[length:max(0.6875rem,10px)] font-bold uppercase tracking-[0.12em] text-brand-blue">

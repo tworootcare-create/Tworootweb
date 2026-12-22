@@ -1,7 +1,7 @@
 import { Prisma, prisma } from "@palmpocket/database";
 import { writeAuditLog } from "../admin/auditLog";
 import type { AuditActor } from "../admin/types";
-import { istDayStart } from "../insiders/insiderTiers";
+import { istDayStart } from "../dates/istDay";
 
 /**
  * The pre-order campaign (docs/COMMERCE_BUILD_PLAN.md section 14a). Tiers
@@ -22,8 +22,6 @@ export interface PreorderTierView {
   percent: number;
   giftVariantId: string | null;
   giftLabel: string | null;
-  /** Insider week: only Insiders can pre-order, at this percent only. */
-  insidersOnly: boolean;
   startsAt: Date;
   /** Exclusive. */
   endsAt: Date;
@@ -36,7 +34,6 @@ export interface PreorderCampaignView {
   startsAt: Date;
   expectedShipDate: Date | null;
   productIds: string[];
-  insiderGiftVariantId: string | null;
   tiers: PreorderTierView[];
   /** Exclusive: the end of the last tier, when pre-orders close. */
   endsAt: Date;
@@ -55,22 +52,6 @@ export function tierWindows<T extends { days: number }>(
     cursor += tier.days * DAY_MS;
     return { ...tier, startsAt: new Date(start), endsAt: new Date(cursor) };
   });
-}
-
-/**
- * How a lap prices one shopper (owner, 2026-12-10). In an Insiders-only lap
- * (Insider week) the lap percent is an Insider's whole discount, with no
- * Insider % on top, and everyone else gets no lap price (they can't check
- * out). In a public lap everyone gets the lap percent and Insiders add their
- * usual %. With no lap running, the Insider % applies as normal.
- */
-export function lapPricingFor(
-  tier: Pick<PreorderTierView, "insidersOnly"> | null,
-  isInsider: boolean,
-): { lapApplies: boolean; insiderExtra: boolean } {
-  if (!tier) return { lapApplies: false, insiderExtra: true };
-  if (tier.insidersOnly) return { lapApplies: isInsider, insiderExtra: false };
-  return { lapApplies: true, insiderExtra: true };
 }
 
 /** Which tier is on sale now, or null before the start and after the end. */
@@ -111,7 +92,6 @@ function toView(row: CampaignRow): PreorderCampaignView {
     percent: tier.percent,
     giftVariantId: tier.giftVariantId,
     giftLabel: tier.giftLabel,
-    insidersOnly: tier.insidersOnly,
     startsAt: tier.startsAt,
     endsAt: tier.endsAt,
   }));
@@ -123,7 +103,6 @@ function toView(row: CampaignRow): PreorderCampaignView {
     startsAt: row.startsAt,
     expectedShipDate: row.expectedShipDate,
     productIds: row.productIds,
-    insiderGiftVariantId: row.insiderGiftVariantId,
     tiers,
     endsAt,
   };
@@ -166,15 +145,12 @@ export interface PreorderCampaignInput {
   /** "YYYY-MM-DD" in India time, or null. */
   expectedShipDate: string | null;
   productIds: string[];
-  insiderGiftVariantId: string | null;
   tiers: {
     label: string;
     days: number;
     percent: number;
     giftVariantId: string | null;
     giftLabel: string | null;
-    /** Only Insiders can pre-order in this lap (Insider week). */
-    insidersOnly?: boolean;
   }[];
 }
 
@@ -229,10 +205,9 @@ export async function savePreorderCampaign(
   const errors = validatePreorderCampaign(input);
   if (Object.keys(errors).length) return { ok: false, errors };
 
-  const variantIds = [
-    input.insiderGiftVariantId,
-    ...input.tiers.map((t) => t.giftVariantId),
-  ].filter((v): v is string => Boolean(v));
+  const variantIds = input.tiers
+    .map((t) => t.giftVariantId)
+    .filter((v): v is string => Boolean(v));
   if (variantIds.length) {
     const found = await prisma.productVariant.count({
       where: { id: { in: [...new Set(variantIds)] } },
@@ -258,7 +233,6 @@ export async function savePreorderCampaign(
       ? istDayStart(input.expectedShipDate)
       : null,
     productIds: [...new Set(input.productIds)],
-    insiderGiftVariantId: input.insiderGiftVariantId || null,
   };
 
   const saved = await prisma.$transaction(
@@ -283,7 +257,6 @@ export async function savePreorderCampaign(
           percent: tier.percent,
           giftVariantId: tier.giftVariantId || null,
           giftLabel: tier.giftLabel?.trim() || null,
-          insidersOnly: Boolean(tier.insidersOnly),
         })),
       });
       await writeAuditLog(

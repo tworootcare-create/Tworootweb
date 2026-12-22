@@ -7,7 +7,6 @@ import {
   type PreorderCampaignView,
   type TierState,
 } from "./campaign";
-import { getInsiderDefaultPercent } from "../insiders/insiderTiers";
 
 /**
  * One answer to "what can a shopper do right now", used by the cart, the
@@ -16,7 +15,7 @@ import { getInsiderDefaultPercent } from "../insiders/insiderTiers";
  *
  * - LIVE: the normal shop.
  * - PREORDER_OPEN: pre-order mode and a lap is running. Only campaign
- *   products show; Insiders put them in the bag and pay in full.
+ *   products show; shoppers put them in the bag and pay in full.
  * - PREORDER_SOON: pre-order mode, the campaign starts later.
  * - PREORDER_CLOSED: pre-order mode with no campaign switched on, or the
  *   last lap has ended.
@@ -111,8 +110,6 @@ export interface PreorderPublicTier {
   label: string;
   percent: number;
   giftLabel: string | null;
-  /** Insider week: only Insiders can pre-order in this lap. */
-  insidersOnly: boolean;
   state: TierState;
   /** Day numbers, 1-based, e.g. 8 and 14. */
   firstDay: number;
@@ -137,11 +134,6 @@ export interface PreorderPublicStatus {
   /** When the first lap opens (PREORDER_SOON only). */
   opensAt: string | null;
   expectedShipDate: string | null;
-  /**
-   * The usual Insider % (Insiders > settings), shown as "+5% extra for
-   * Insiders" in laps open to everyone. 0 when not live.
-   */
-  insiderPercent: number;
 }
 
 /**
@@ -174,7 +166,6 @@ export async function getPreorderPublicStatus(
         ? campaign.startsAt.toISOString()
         : null,
     expectedShipDate: null,
-    insiderPercent: 0,
   };
   const live = campaign ? liveTier(campaign, now) : null;
   if (state !== "PREORDER_OPEN" || !campaign || !live) return empty;
@@ -186,7 +177,6 @@ export async function getPreorderPublicStatus(
       label: tier.label,
       percent: tier.percent,
       giftLabel: tier.giftLabel,
-      insidersOnly: tier.insidersOnly,
       state: tierState(tier, now),
       firstDay,
       lastDay: dayCursor - 1,
@@ -204,6 +194,5 @@ export async function getPreorderPublicStatus(
     endsAt: campaign.endsAt.toISOString(),
     expectedShipDate:
       shopperShipDate(campaign.expectedShipDate, now)?.toISOString() ?? null,
-    insiderPercent: await getInsiderDefaultPercent().catch(() => 0),
   };
 }

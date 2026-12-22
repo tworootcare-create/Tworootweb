@@ -4,7 +4,7 @@ import type { AuditActor } from "../admin/types";
 import { toMinorUnits } from "../catalog/helpers";
 import { updateOrderStatus } from "../orders/updateOrderStatus";
 import type { RazorpayConfig } from "../payments/razorpay";
-import type { IthinkDeps } from "../logistics/cardShipments";
+import type { IthinkDeps } from "../logistics/ithinkDeps";
 import { cancelOrderShipment } from "../logistics/orderShipments";
 import { refundPayment } from "./orders";
 import { sendOrderCancelledEmail } from "./cancelEmail";

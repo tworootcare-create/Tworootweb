@@ -12,7 +12,7 @@ import { toMinorUnits } from "../catalog/helpers";
 import type { AddressSnapshot } from "../commerce/orders";
 import { getStoreSettings } from "../commerce/storeSettings";
 import { canTransition } from "../orders/orderStateMachine";
-import type { IthinkDeps } from "./cardShipments";
+import type { IthinkDeps } from "./ithinkDeps";
 import {
   cancelIthinkParcel,
   checkIthinkPincode,

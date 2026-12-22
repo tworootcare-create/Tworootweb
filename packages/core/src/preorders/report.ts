@@ -4,8 +4,8 @@ import { toMinorUnits } from "../catalog/helpers";
 
 /**
  * Admin numbers for the pre-order page: what's been ordered per product
- * size and colour, what stock there is, how many mystery boxes and Insider
- * gifts are owed, and each tier's count. Counts only, no customer details.
+ * size and colour, what stock there is, how many mystery boxes
+ * are owed, and each tier's count. Counts only, no customer details.
  */
 
 export interface PreorderDemandRow {

@@ -15,13 +15,8 @@ import {
   type WhatsAppContact,
 } from "./contacts";
 
-const secret = "test-insider-link-secret-at-least-32-chars";
-const member = {
-  id: "entry1",
-  fullName: "Priya Sharma",
-  insiderCode: "PAL4821",
-};
-const context = { siteUrl: "https://www.palmandpocket.com/", secret };
+const member = { fullName: "Priya Sharma" };
+const context = { siteUrl: "https://www.palmandpocket.com/" };
 
 const approved = {
   status: "APPROVED",
@@ -31,52 +26,34 @@ const approved = {
   buttonValues: 1,
 };
 
-describe("Insiders WhatsApp send: blanks", () => {
-  it("suggests name, code, then the button link", () => {
+describe("WhatsApp send from admin: blanks", () => {
+  it("suggests their name, then text to type", () => {
     expect(suggestCampaignFill({ bodyValues: 2, buttonValues: 1 })).toEqual([
       { kind: "firstName" },
-      { kind: "insiderCode" },
-      { kind: "addressToken" },
+      { kind: "text", text: "" },
+      { kind: "text", text: "" },
     ]);
-    expect(suggestCampaignFill({ bodyValues: 4, buttonValues: 0 })[3]).toEqual({
-      kind: "text",
-      text: "",
-    });
   });
 
-  it("fills each member's own values in Gupshup order", () => {
+  it("fills each person's own values in Gupshup order", () => {
     const params = campaignParams(
       [
         { kind: "firstName" },
-        { kind: "insiderCode" },
-        { kind: "addressLink" },
+        { kind: "fullName" },
         { kind: "text", text: " Sat\n7 am " },
-        { kind: "addressToken" },
       ],
       member,
       context,
     );
-    expect(params?.slice(0, 2)).toEqual(["Priya", "PAL4821"]);
-    expect(params?.[2]).toMatch(
-      /^https:\/\/www\.palmandpocket\.com\/insider\/address\?t=/,
-    );
-    expect(params?.[3]).toBe("Sat 7 am");
-    expect(params?.[4]).toMatch(/^[\w-]+\.\d+\.[\w-]+$/);
+    expect(params).toEqual(["Priya", "Priya Sharma", "Sat 7 am"]);
   });
 
   it("sends nothing when a value is missing", () => {
     expect(
-      campaignParams(
-        [{ kind: "insiderCode" }],
-        { ...member, insiderCode: null },
-        context,
-      ),
+      campaignParams([{ kind: "fullName" }], { fullName: "" }, context),
     ).toBeNull();
     expect(
-      campaignParams([{ kind: "addressToken" }], member, {
-        ...context,
-        secret: undefined,
-      }),
+      campaignParams([{ kind: "orderNumber" }], member, context),
     ).toBeNull();
     expect(
       campaignParams([{ kind: "text", text: "  " }], member, context),
@@ -84,7 +61,11 @@ describe("Insiders WhatsApp send: blanks", () => {
   });
 
   it("checks the template and blanks before sending", () => {
-    const fill = suggestCampaignFill(approved);
+    const fill = [
+      { kind: "firstName" as const },
+      { kind: "text" as const, text: "Sat" },
+      { kind: "text" as const, text: "PNP1002" },
+    ];
     expect(checkCampaignFill(approved, fill, null)).toBeNull();
     expect(
       checkCampaignFill({ ...approved, status: "PENDING" }, fill, null),
@@ -128,18 +109,10 @@ function contact(over: Partial<WhatsAppContact> = {}): WhatsAppContact {
   return {
     key: "+919812345678",
     name: "Priya Sharma",
-    insider: null,
     customer: null,
     ...over,
   };
 }
-const insiderPart = {
-  id: "w1",
-  code: "PAL4821",
-  joinedAt: day("2026-11-05T06:00:00Z"),
-  addressShared: false,
-  unsubscribed: false,
-};
 const customerPart = {
   id: "c1",
   joinedAt: day("2026-12-10T06:00:00Z"),
@@ -150,55 +123,40 @@ const customerPart = {
 };
 
 describe("WhatsApp send: who gets it", () => {
-  it("filters Insiders, customers, buyers and addresses", () => {
-    const insider = contact({ insider: insiderPart });
+  it("filters buyers, browsers and pre-orders", () => {
     const shopper = contact({ customer: { ...customerPart, orders: 2 } });
     const browser = contact({ customer: customerPart });
-    const both = contact({ insider: insiderPart, customer: customerPart });
     const run = (group: Parameters<typeof contactMatches>[1]["group"]) =>
-      [insider, shopper, browser, both].map((c) =>
-        contactMatches(c, { group }),
-      );
-    expect(run("all")).toEqual([true, true, true, true]);
-    expect(run("insiders")).toEqual([true, false, false, true]);
-    expect(run("customers")).toEqual([false, true, true, false]);
-    expect(run("bought")).toEqual([false, true, false, false]);
-    expect(run("notBought")).toEqual([false, false, true, true]);
-    expect(run("preorder")).toEqual([false, false, false, false]);
+      [shopper, browser].map((c) => contactMatches(c, { group }));
+    expect(run("all")).toEqual([true, true]);
+    expect(run("bought")).toEqual([true, false]);
+    expect(run("notBought")).toEqual([false, true]);
+    expect(run("preorder")).toEqual([false, false]);
     expect(
       contactMatches(
         contact({ customer: { ...customerPart, orders: 1, preorders: 1 } }),
         { group: "preorder" },
       ),
     ).toBe(true);
-    expect(run("noAddress")).toEqual([true, false, false, true]);
-    expect(run("addressShared")).toEqual([false, false, false, false]);
   });
 
-  it("filters by join date (India time) and by name, number or code", () => {
-    const insider = contact({ insider: insiderPart });
-    expect(contactMatches(insider, { group: "all", from: "2026-11-05" })).toBe(
+  it("filters by join date (India time) and by name or number", () => {
+    const person = contact({ customer: customerPart });
+    expect(contactMatches(person, { group: "all", from: "2026-12-10" })).toBe(
       true,
     );
-    expect(contactMatches(insider, { group: "all", from: "2026-11-06" })).toBe(
+    expect(contactMatches(person, { group: "all", from: "2026-12-11" })).toBe(
       false,
     );
-    expect(contactMatches(insider, { group: "all", to: "2026-11-04" })).toBe(
+    expect(contactMatches(person, { group: "all", to: "2026-12-09" })).toBe(
       false,
     );
-    expect(contactMatches(insider, { group: "all", q: "priya" })).toBe(true);
-    expect(contactMatches(insider, { group: "all", q: "98123" })).toBe(true);
-    expect(contactMatches(insider, { group: "all", q: "pal4821" })).toBe(true);
-    expect(contactMatches(insider, { group: "all", q: "rahul" })).toBe(false);
+    expect(contactMatches(person, { group: "all", q: "priya" })).toBe(true);
+    expect(contactMatches(person, { group: "all", q: "98123" })).toBe(true);
+    expect(contactMatches(person, { group: "all", q: "rahul" })).toBe(false);
   });
 
   it("sends marketing only to people who agreed", () => {
-    expect(marketingAllowed(contact({ insider: insiderPart }))).toBe(true);
-    expect(
-      marketingAllowed(
-        contact({ insider: { ...insiderPart, unsubscribed: true } }),
-      ),
-    ).toBe(false);
     expect(marketingAllowed(contact({ customer: customerPart }))).toBe(false);
     expect(
       marketingAllowed(
@@ -207,10 +165,7 @@ describe("WhatsApp send: who gets it", () => {
     ).toBe(true);
   });
 
-  it("sends utility messages to Insiders and buyers only", () => {
-    expect(sendAllowed(contact({ insider: insiderPart }), "UTILITY")).toBe(
-      true,
-    );
+  it("sends utility messages to buyers only", () => {
     expect(sendAllowed(contact({ customer: customerPart }), "UTILITY")).toBe(
       false,
     );
@@ -222,19 +177,6 @@ describe("WhatsApp send: who gets it", () => {
     ).toBe(true);
   });
 
-  it("leaves a customer out when a blank needs an Insider link", () => {
-    const customer = { id: null, fullName: "Rahul", insiderCode: null };
-    expect(campaignParams([{ kind: "firstName" }], customer, context)).toEqual([
-      "Rahul",
-    ]);
-    expect(campaignParams([{ kind: "addressLink" }], customer, context)).toBe(
-      null,
-    );
-    expect(campaignParams([{ kind: "insiderCode" }], customer, context)).toBe(
-      null,
-    );
-  });
-
   it("fills order values from their latest order, or leaves them out", () => {
     const order = {
       number: "PNP1021",
@@ -242,12 +184,7 @@ describe("WhatsApp send: who gets it", () => {
       total: "₹4,150",
       items: "Palm & Pocket Flow Hot-shot x 1",
     };
-    const buyer = {
-      id: null,
-      fullName: "Rahul Verma",
-      insiderCode: null,
-      order,
-    };
+    const buyer = { fullName: "Rahul Verma", order };
     expect(
       campaignParams(
         [
@@ -285,11 +222,11 @@ describe("WhatsApp send: who gets it", () => {
     expect(
       selectionLabel({
         mode: "filter",
-        filter: { group: "insiders", from: "2026-11-01", q: "Priya" },
+        filter: { group: "all", from: "2026-11-01", q: "Priya" },
         except: ["a", "a", "b"],
       }),
     ).toBe(
-      'Insiders, joined from 2026-11-01, matching "Priya", minus 2 unticked',
+      'Everyone, joined from 2026-11-01, matching "Priya", minus 2 unticked',
     );
     expect(selectionLabel({ mode: "picked", keys: ["a"] })).toBe(
       "1 picked person",

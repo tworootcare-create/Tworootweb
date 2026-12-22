@@ -1,8 +1,6 @@
 import {
   checkOtpRateLimit,
-  findInsiderPhone,
   getClientIp,
-  isInsiderCodeFormat,
   getSiteSetting,
   isValidEmail,
   parseJsonBody,
@@ -20,14 +18,11 @@ import { deliverPhoneCode, planPhoneCode } from "../../_lib/phoneCodeDelivery";
 // Gupshup once its sign-in template is on in admin. Before that, SMS and
 // WhatsApp use a static code from OTP_STATIC_CODE, refused on the live
 // production site (packages/core/src/otp/staticOtp.ts).
-//
-// An Insider ID (PAL + 4 digits) can stand in for the mobile number: the code
-// goes to the member's number, and only its last digits come back.
 
 const bodySchema = z.object({
   identifier: z.string().trim().min(1).max(254),
   channel: z.enum(["EMAIL", "SMS", "WHATSAPP"]),
-  // SIGNUP: checking a mobile number on the Insiders join form, no sign-in.
+  // SIGNUP: checking a contact without signing in.
   purpose: z.enum(["LOGIN", "SIGNUP"]).default("LOGIN"),
 });
 
@@ -40,33 +35,6 @@ export async function POST(request: Request) {
   let identifier = parsed.data.identifier;
 
   const setting = await getSiteSetting();
-  let insiderId: string | null = null;
-  let sentTo: string | null = null;
-  if (
-    purpose === "LOGIN" &&
-    channel !== "EMAIL" &&
-    isInsiderCodeFormat(identifier)
-  ) {
-    // Limit lookups per ID and per IP, so IDs can't be tried one by one.
-    const lookup = await checkOtpRateLimit(
-      identifier.toUpperCase(),
-      getClientIp(request),
-    );
-    if (!lookup.allowed)
-      return NextResponse.json(
-        { ok: false, reason: "RATE_LIMITED" },
-        { status: 429 },
-      );
-    const member = await findInsiderPhone(identifier);
-    if (!member)
-      return NextResponse.json(
-        { ok: false, reason: "UNKNOWN_INSIDER" },
-        { status: 404 },
-      );
-    insiderId = member.code;
-    sentTo = member.masked;
-    identifier = member.phone;
-  }
   if (channel === "EMAIL") {
     // Email codes switched off in admin (Settings > Sign-in codes).
     if (!setting.signInEmail)
@@ -151,9 +119,7 @@ export async function POST(request: Request) {
 
   return NextResponse.json({
     ok: true,
-    // Signing in by Insider ID: the browser keeps the ID, never the number.
-    identifier: insiderId ?? identifier,
-    sentTo,
+    identifier,
     // The channel the code really went by (the backup when the first failed).
     sentVia,
     expiresAt,

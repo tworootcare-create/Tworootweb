@@ -22,11 +22,11 @@ export const EMAIL_KIND_LABELS: Record<
 > = {
   MARKETING: {
     label: "Offers and news",
-    help: "Launches, offers, stories. Goes only to Insiders and newsletter subscribers who haven't unsubscribed. Gets an unsubscribe link.",
+    help: "Launches, offers, stories. Goes only to newsletter subscribers who haven't unsubscribed. Gets an unsubscribe link.",
   },
   SERVICE: {
-    label: "About their order or membership",
-    help: "Delivery delays, pre-order dates, Insider card news. Goes to Insiders and anyone who bought. No selling in these.",
+    label: "About their order",
+    help: "Delivery delays, pre-order dates. Goes to anyone who bought. No selling in these.",
   },
 };
 
@@ -46,12 +46,6 @@ export const EMAIL_MERGE_FIELDS = [
     label: "Full name",
     help: 'Their full name, or "there" when we don\'t have one.',
     sample: "Priya Sharma",
-  },
-  {
-    field: "insider_code",
-    label: "Insider code",
-    help: "Their PAL code. People without one are left out of the send.",
-    sample: "PAL4821",
   },
   {
     field: "unsubscribe_url",
@@ -76,9 +70,8 @@ export const EMAIL_AI_PROMPT = `I'm sending this HTML email to many people from 
 1. Personal blanks. Our tool fills these in for each person when it sends. Write them exactly like this, with two curly brackets and no spaces:
    - {{first_name}} for the person's first name (for example "Hi {{first_name}},")
    - {{full_name}} for their full name
-   - {{insider_code}} for their Palm & Pocket Insider code (for example PAL4821)
    - {{unsubscribe_url}} for the unsubscribe link, used as a link address: <a href="{{unsubscribe_url}}">Unsubscribe</a>
-   Replace any placeholder name, sample code or other blank already in my email (like [Name], *|FNAME|*, {{name}} or "Priya") with the right one above. Do not invent any other {{...}} blanks; the tool can only fill these four.
+   Replace any placeholder name, sample code or other blank already in my email (like [Name], *|FNAME|*, {{name}} or "Priya") with the right one above. Do not invent any other {{...}} blanks; the tool can only fill these three.
 
 2. Unsubscribe. If the email has a footer, add a small "Unsubscribe" link in it using {{unsubscribe_url}}. If there is no footer, add one line at the bottom: "Don't want these emails? Unsubscribe", with Unsubscribe linking to {{unsubscribe_url}}.
 
@@ -103,7 +96,6 @@ Here is my HTML:
 /** Who a send can go to: everyone with an email, one row per address. */
 export const EMAIL_GROUPS = [
   "all",
-  "insiders",
   "customers",
   "bought",
   "notBought",
@@ -114,8 +106,7 @@ export type EmailGroup = (typeof EMAIL_GROUPS)[number];
 
 export const EMAIL_GROUP_LABELS: Record<EmailGroup, string> = {
   all: "Everyone",
-  insiders: "Insiders",
-  customers: "Customers (not Insiders)",
+  customers: "Customers",
   bought: "Bought something",
   notBought: "Signed in, not bought yet",
   preorder: "Has a pre-order",
@@ -127,7 +118,7 @@ export interface EmailContactFilter {
   /** yyyy-mm-dd, India time: joined on or after / on or before. */
   from?: string;
   to?: string;
-  /** Name, email or Insider code. */
+  /** Name or email. */
   q?: string;
 }
 
@@ -144,10 +135,8 @@ export interface EmailContactRow {
   key: string;
   name: string;
   email: string;
-  insider: boolean;
   customer: boolean;
   subscriber: boolean;
-  insiderCode: string | null;
   orders: number;
   /** Can get offers and news (agreed and not unsubscribed). */
   offersOk: boolean;
@@ -161,8 +150,6 @@ export interface EmailPlanCounts {
   unsubscribed: number;
   /** Haven't agreed to this kind of email. */
   noPermission: number;
-  /** The email needs something they don't have (an Insider code). */
-  missingValue: number;
   willGet: number;
   overLimit: boolean;
 }

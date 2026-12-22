@@ -209,9 +209,7 @@ export function ProductVariantPicker({
             ? waiting.note
             : selectedVariant.inStock
               ? preordering
-                ? preorder?.tiers[preorder.liveIndex]?.insidersOnly
-                  ? "Insider week: for Palm & Pocket Insiders. Pay in full today, ships with its gifts."
-                  : "Pay in full today, ships with its gifts."
+                ? "Pay in full today, ships with its gifts."
                 : freeShippingThreshold
                   ? `Free shipping on orders over ${rupees(freeShippingThreshold)}`
                   : "Free shipping on bigger orders"

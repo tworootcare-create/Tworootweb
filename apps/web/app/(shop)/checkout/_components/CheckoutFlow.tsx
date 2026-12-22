@@ -6,19 +6,14 @@ import type { PaymentChoice } from "@palmpocket/core/payment-choice";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import {
-  AddressForm,
-  type AddressPrefill,
-} from "@/_components/commerce/AddressForm";
+import { AddressForm } from "@/_components/commerce/AddressForm";
 import { CodeBox } from "@/_components/commerce/CartDrawer";
 import { SummaryThumb } from "@/_components/commerce/SummaryThumb";
 import { EdgeTab } from "@/_components/EdgeTab";
-import { InsiderBox } from "@/_components/commerce/InsiderBox";
 import { useCart } from "@/_components/commerce/CartProvider";
 import { placeAndPay } from "@/_components/commerce/placeAndPay";
 import { PayWays, payWaysFor } from "@/_components/commerce/PayWays";
 import { SignInPanel } from "@/_components/commerce/SignInPanel";
-import { InsidersOnlyPopup } from "@/_components/preorder/InsidersOnlyPopup";
 import { track } from "../../../../lib/analytics/track";
 import { metaCartData } from "@palmpocket/core/meta-shop";
 import { metaTrackWithServer } from "../../../../lib/analytics/metaPixel";
@@ -35,17 +30,12 @@ export interface CheckoutAccount {
   name: string | null;
   email: string | null;
   phone: string | null;
-  /** Filled into the order email box (account email or Insider signup). */
+  /** Filled into the order email box (account email or last order). */
   contactEmail?: string | null;
-  /** Filled into a new address (account phone or Insider signup). */
+  /** Filled into a new address (the account phone). */
   contactPhone?: string | null;
   /** Already agreed to WhatsApp offers: the box doesn't show again. */
   whatsAppOffers?: boolean;
-}
-
-/** The Insider discount is on this order (the summary says so in small type). */
-function insiderApplied(view: CartView | null): boolean {
-  return Boolean(view?.insider && (view.insider.lap || view.insider.applied));
 }
 
 function Summary({ view }: { view: CartView }) {
@@ -130,16 +120,6 @@ function Summary({ view }: { view: CartView }) {
               <dd>−{rupees(d.amount)}</dd>
             </div>
           ))}
-        {/* The Insider ID in small type, instead of its own box (owner,
-            2026-12-11). */}
-        {insiderApplied(view) ? (
-          <div className="-mt-1 font-grotesk text-[length:max(0.6875rem,10px)] text-brand-blue/70">
-            <dt className="sr-only">Insider ID</dt>
-            <dd>
-              Insider ID {view.insider!.code} <span aria-hidden>✓</span> applied
-            </dd>
-          </div>
-        ) : null}
         <div className={row}>
           <dt>Shipping</dt>
           <dd>{p.shippingFee === 0 ? "Free" : rupees(p.shippingFee)}</dd>
@@ -176,17 +156,12 @@ export function CheckoutFlow({
   signedIn,
   account,
   initialAddresses,
-  cardPrefill = null,
-
   states,
   initialMethod = "RAZORPAY",
 }: {
   signedIn: boolean;
   account: CheckoutAccount | null;
   initialAddresses: AddressView[];
-  /** Their Insider card address, when it couldn't be saved as is. */
-  cardPrefill?: AddressPrefill | null;
-
   /**
    * The filled pay button: the way picked in the bag, on the payment failed
    * page (cash on delivery) or an unpaid part payment ("pay in full").
@@ -196,7 +171,6 @@ export function CheckoutFlow({
 }) {
   const router = useRouter();
   const { cart: providerCart, refresh, refreshSession, setOpen } = useCart();
-  const [insidersPopup, setInsidersPopup] = useState(true);
   const [addresses, setAddresses] = useState(initialAddresses);
   const [addressId, setAddressId] = useState<string | null>(
     initialAddresses.find((a) => a.isDefault)?.id ??
@@ -274,7 +248,7 @@ export function CheckoutFlow({
             onDone={async () => {
               router.refresh();
               // Signing in can change the bag (items saved on an earlier
-              // visit merge in, the Insider discount applies), so show it
+              // visit merge in), so show it
               // before carrying on.
               setOpen(true);
             }}
@@ -287,35 +261,6 @@ export function CheckoutFlow({
         >
           Back to your bag
         </button>
-      </div>
-    );
-  }
-
-  // Only trust a bag read after this sign-in: one read while signed out says
-  // "not an Insider" and would show the join pop-up to a real Insider.
-  if (view?.insidersOnly && !view.preorderOnly && view.signedIn === signedIn) {
-    // Anyone can fill a bag; pre-order checkout is where non-Insiders are
-    // stopped (client, 2026-12-09). The pop-up sits over the same message.
-    return (
-      <div className="mx-auto flex max-w-[34rem] flex-col items-start gap-4">
-        {insidersPopup ? (
-          <InsidersOnlyPopup signedIn onClose={() => setInsidersPopup(false)} />
-        ) : null}
-        <h1 className="font-display text-[length:max(2.5rem,30px)] font-bold uppercase leading-none">
-          Pre-orders are for Insiders
-        </h1>
-        <p className="font-grotesk leading-[1.6]">
-          It&apos;s Insider week: pre-orders are open to Palm & Pocket Insiders
-          only. Apply to become an Insider, and once you&apos;re approved you
-          can order at your Insider price. Everyone else can pre-order when the
-          next lap opens.
-        </p>
-        <Link
-          href="/insiders"
-          className="ui-btn rounded-full bg-brand-blue px-6 py-3 font-grotesk text-[length:max(0.8125rem,11px)] uppercase text-brand-beige"
-        >
-          Become an Insider
-        </Link>
       </div>
     );
   }
@@ -584,12 +529,6 @@ export function CheckoutFlow({
                     ? addresses.find((a) => a.id === editingId)
                     : undefined
                 }
-                prefill={editingId ? undefined : cardPrefill}
-                note={
-                  !editingId && cardPrefill
-                    ? "Filled in from your Insider card address. Check it and save."
-                    : undefined
-                }
                 defaultName={account?.name}
                 defaultPhone={account?.phone ?? account?.contactPhone}
                 submitLabel={editingId ? "Save changes" : "Use this address"}
@@ -624,10 +563,6 @@ export function CheckoutFlow({
               </button>
             )}
           </Card>
-
-          {/* Only when there's something to do (sign in, switch it on, a
-              clash with a code); an applied Insider ID shows in the summary. */}
-          {insiderApplied(view) ? null : <InsiderBox />}
         </>
       </div>
 

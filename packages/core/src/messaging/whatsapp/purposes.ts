@@ -29,21 +29,8 @@ function values(...keys: WhatsAppValueKey[]): WhatsAppVariable[] {
 }
 
 // Filled for every message except the sign-in code (sendWhatsApp adds them).
-const SITE_WIDE: WhatsAppValueKey[] = [
-  "insidersLink",
-  "siteLink",
-  "preorderDate",
-  "publicLaunchDate",
-];
+const SITE_WIDE: WhatsAppValueKey[] = ["siteLink", "preorderDate"];
 // Most useful first: a new template's blanks are guessed in this order.
-const MEMBER: WhatsAppValueKey[] = [
-  "firstName",
-  "insiderCode",
-  "addressLink",
-  "addressToken",
-  "fullName",
-  "email",
-];
 
 // Every order message can fill these.
 const ORDER: WhatsAppValueKey[] = [
@@ -132,30 +119,6 @@ export const WHATSAPP_PURPOSES: Record<TemplatePurpose, WhatsAppPurposeInfo> = {
     respectsOptOut: false,
     allowsImage: false,
   },
-  WAITLIST_JOINED: {
-    purpose: "WAITLIST_JOINED",
-    title: "Welcome to Insiders",
-    whenSent:
-      "Right after someone signs up as an Insider (the waitlist form before launch, the Insiders page after).",
-    category: "Utility",
-    variables: values("firstName"),
-    available: [...MEMBER, ...SITE_WIDE],
-    allowsFixedText: true,
-    respectsOptOut: true,
-    allowsImage: true,
-  },
-  INSIDER_CODE: {
-    purpose: "INSIDER_CODE",
-    title: "Insider code and address link",
-    whenSent:
-      "With the Insider email, when staff press send on Insiders > Email. Only members with a phone number.",
-    category: "Utility",
-    variables: values("firstName", "insiderCode", "addressToken"),
-    available: [...MEMBER, ...SITE_WIDE],
-    allowsFixedText: true,
-    respectsOptOut: true,
-    allowsImage: true,
-  },
 
   ORDER_CONFIRMED: orderMessage(
     "ORDER_CONFIRMED",
@@ -206,12 +169,12 @@ export const WHATSAPP_PURPOSES: Record<TemplatePurpose, WhatsAppPurposeInfo> = {
   ),
   // Owner, 2026-12-16: staff remind a shopper whose online checkout wasn't
   // paid. Meta treats cart reminders as Marketing, so it only goes to people
-  // who agreed to WhatsApp offers (Insiders, or the checkout tick box).
+  // who agreed to WhatsApp offers (the checkout tick box).
   CHECKOUT_REMINDER: {
     purpose: "CHECKOUT_REMINDER",
     title: "Finish your order",
     whenSent:
-      "When staff press Remind on WhatsApp on an unpaid checkout (Orders, Unpaid checkouts). Only to Insiders and shoppers who agreed to WhatsApp offers.",
+      "When staff press Remind on WhatsApp on an unpaid checkout (Orders, Unpaid checkouts). Only to shoppers who agreed to WhatsApp offers.",
     category: "Marketing",
     variables: values("firstName", "orderItems", "checkoutLink"),
     available: [
@@ -227,7 +190,7 @@ export const WHATSAPP_PURPOSE_LIST = Object.values(WHATSAPP_PURPOSES);
 
 /** The admin name of a message kind, including retired ones in old logs. */
 export function whatsAppPurposeTitle(purpose: WhatsAppPurpose): string {
-  if (purpose === "CAMPAIGN") return "Sent from Insiders";
+  if (purpose === "CAMPAIGN") return "Sent from admin";
   if ((RETIRED_PURPOSES as readonly string[]).includes(purpose))
     return "Old pre-order message";
   return WHATSAPP_PURPOSES[purpose as TemplatePurpose].title;

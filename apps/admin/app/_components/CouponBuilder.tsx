@@ -784,7 +784,7 @@ export function CouponBuilder({
 
         <Section
           title="Who can use it?"
-          hint="Codes for first orders, Insiders or chosen people need the customer to be signed in."
+          hint="Codes for first orders or chosen people need the customer to be signed in."
         >
           <div className="grid gap-2 md:grid-cols-2">
             <Radio
@@ -800,13 +800,6 @@ export function CouponBuilder({
               current={draft.audience}
               label="First order only"
               hint="No earlier order on the same email or phone."
-              onChange={(v) => set("audience", v)}
-            />
-            <Radio
-              name="audience"
-              value="INSIDERS"
-              current={draft.audience}
-              label="Palm & Pocket Insiders only"
               onChange={(v) => set("audience", v)}
             />
             <Radio
@@ -937,10 +930,6 @@ export function CouponBuilder({
             label="Can be used together with other coupons"
             hint="Both coupons have to allow it."
           />
-          <p className="text-sm text-brand-blue/70">
-            With the Insider discount: follows the setting on the Insider
-            discount tab (add on top, or bigger one wins).
-          </p>
           <Check
             checked={draft.prepaidOnly}
             disabled={locked}

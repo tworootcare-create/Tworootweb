@@ -15,8 +15,6 @@ const CACHE_TTL_MS = 15_000;
 export interface SiteSettingSummary {
   siteMode: SiteMode;
   launchAt: Date;
-  // When everyone else can buy; null hides the line on the waitlist page.
-  publicLaunchAt: Date | null;
   showCountdown: boolean;
   allowInternationalPhone: boolean;
   showBlogOnWaitlist: boolean;
@@ -62,7 +60,6 @@ let cached: { value: SiteSettingSummary; expiresAt: number } | null = null;
 function toSummary(row: {
   siteMode: SiteMode;
   launchAt: Date;
-  publicLaunchAt: Date | null;
   showCountdown: boolean;
   allowInternationalPhone: boolean;
   showBlogOnWaitlist: boolean;
@@ -95,7 +92,6 @@ function toSummary(row: {
   return {
     siteMode: row.siteMode,
     launchAt: row.launchAt,
-    publicLaunchAt: row.publicLaunchAt,
     showCountdown: row.showCountdown,
     allowInternationalPhone: row.allowInternationalPhone,
     showBlogOnWaitlist: row.showBlogOnWaitlist,
@@ -154,7 +150,6 @@ export async function getSiteSetting(): Promise<SiteSettingSummary> {
 export interface UpdateSiteSettingInput {
   siteMode?: SiteMode;
   launchAt?: Date;
-  publicLaunchAt?: Date | null;
   showCountdown?: boolean;
   allowInternationalPhone?: boolean;
   showBlogOnWaitlist?: boolean;
@@ -205,7 +200,6 @@ export async function updateSiteSetting(
       data: {
         siteMode: input.siteMode,
         launchAt: input.launchAt,
-        publicLaunchAt: input.publicLaunchAt,
         showCountdown: input.showCountdown,
         allowInternationalPhone: input.allowInternationalPhone,
         showBlogOnWaitlist: input.showBlogOnWaitlist,

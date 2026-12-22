@@ -15,18 +15,11 @@ function contact(parts: Partial<EmailContact> = {}): EmailContact {
     key: "a@example.test",
     name: "Priya Sharma",
     suppressed: false,
-    insider: null,
     customer: null,
     subscriber: null,
     ...parts,
   };
 }
-const insider = (o: { unsubscribed?: boolean; code?: string | null } = {}) => ({
-  id: "w1",
-  code: o.code === undefined ? "PAL4821" : o.code,
-  joinedAt: JAN,
-  unsubscribed: o.unsubscribed ?? false,
-});
 const customer = (orders = 0) => ({
   id: "c1",
   joinedAt: JAN,
@@ -43,10 +36,7 @@ const subscriber = (
 });
 
 describe("who may get an email", () => {
-  it("offers: Insiders and consented subscribers, never anyone unsubscribed", () => {
-    expect(emailAllowed(contact({ insider: insider() }), "MARKETING")).toBe(
-      true,
-    );
+  it("offers: consented subscribers, never anyone unsubscribed", () => {
     expect(
       emailAllowed(contact({ subscriber: subscriber() }), "MARKETING"),
     ).toBe(true);
@@ -61,23 +51,19 @@ describe("who may get an email", () => {
     );
     expect(
       emailAllowed(
-        contact({ insider: insider(), suppressed: true }),
+        contact({ subscriber: subscriber(), suppressed: true }),
         "MARKETING",
       ),
     ).toBe(false);
-    // Unsubscribed from the newsletter blocks offers even for an Insider.
     expect(
       emailAllowed(
-        contact({
-          insider: insider(),
-          subscriber: subscriber({ unsubscribed: true }),
-        }),
+        contact({ subscriber: subscriber({ unsubscribed: true }) }),
         "MARKETING",
       ),
     ).toBe(false);
   });
 
-  it("service: Insiders and buyers, even if they unsubscribed from offers", () => {
+  it("service: buyers, even if they unsubscribed from offers", () => {
     expect(
       emailAllowed(
         contact({ customer: customer(1), suppressed: true }),
@@ -87,12 +73,6 @@ describe("who may get an email", () => {
     expect(emailAllowed(contact({ customer: customer(0) }), "SERVICE")).toBe(
       false,
     );
-    expect(
-      emailAllowed(
-        contact({ insider: insider({ unsubscribed: true }) }),
-        "SERVICE",
-      ),
-    ).toBe(true);
     expect(emailAllowed(contact({ subscriber: subscriber() }), "SERVICE")).toBe(
       false,
     );
@@ -100,43 +80,34 @@ describe("who may get an email", () => {
 });
 
 describe("emailContactMatches", () => {
-  const both = contact({ insider: insider(), customer: customer(2) });
+  const buyer = contact({ customer: customer(2) });
   it("filters by group, date and search", () => {
-    expect(emailContactMatches(both, { group: "insiders" })).toBe(true);
-    expect(emailContactMatches(both, { group: "customers" })).toBe(false);
-    expect(emailContactMatches(both, { group: "bought" })).toBe(true);
-    expect(emailContactMatches(both, { group: "subscribers" })).toBe(false);
+    expect(emailContactMatches(buyer, { group: "customers" })).toBe(true);
+    expect(emailContactMatches(buyer, { group: "bought" })).toBe(true);
+    expect(emailContactMatches(buyer, { group: "notBought" })).toBe(false);
+    expect(emailContactMatches(buyer, { group: "subscribers" })).toBe(false);
     expect(
-      emailContactMatches(both, { group: "all", from: "2026-01-11" }),
+      emailContactMatches(buyer, { group: "all", from: "2026-01-11" }),
     ).toBe(false);
-    expect(emailContactMatches(both, { group: "all", to: "2026-01-10" })).toBe(
+    expect(emailContactMatches(buyer, { group: "all", to: "2026-01-10" })).toBe(
       true,
     );
-    expect(emailContactMatches(both, { group: "all", q: "pal4821" })).toBe(
-      true,
+    expect(
+      emailContactMatches(buyer, { group: "all", q: "example.test" }),
+    ).toBe(true);
+    expect(emailContactMatches(buyer, { group: "all", q: "rahul" })).toBe(
+      false,
     );
-    expect(emailContactMatches(both, { group: "all", q: "example.test" })).toBe(
-      true,
-    );
-    expect(emailContactMatches(both, { group: "all", q: "rahul" })).toBe(false);
   });
 });
 
 describe("emailValuesFor", () => {
-  it("fills names with a fallback and needs a code only when used", () => {
-    expect(emailValuesFor(contact({ name: "" }), ["first_name"])).toEqual({
+  it("fills names with a fallback", () => {
+    expect(emailValuesFor(contact({ name: "" }))).toEqual({
       first_name: "there",
       full_name: "there",
     });
-    expect(
-      emailValuesFor(contact({ insider: insider({ code: null }) }), [
-        "insider_code",
-      ]),
-    ).toBeNull();
-    expect(
-      emailValuesFor(contact({ insider: insider() }), ["insider_code"])
-        ?.insider_code,
-    ).toBe("PAL4821");
+    expect(emailValuesFor(contact()).first_name).toBe("Priya");
   });
 });
 
@@ -194,9 +165,9 @@ describe("emailSelectionLabel", () => {
     expect(
       emailSelectionLabel({
         mode: "filter",
-        filter: { group: "insiders", from: "2026-12-01" },
+        filter: { group: "customers", from: "2026-12-01" },
         except: ["a@x.test"],
       }),
-    ).toBe("Insiders, joined from 2026-12-01, minus 1 unticked");
+    ).toBe("Customers, joined from 2026-12-01, minus 1 unticked");
   });
 });

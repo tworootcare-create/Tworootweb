@@ -1,11 +1,10 @@
 import {
   CAMPAIGN_FILL_LABELS,
   getCampaign,
-  getInsiderWhatsAppStats,
+  getCampaignWhatsAppStats,
   listCampaigns,
   listWhatsAppMessages,
   type CampaignCounts,
-  type InsiderWhatsAppStats,
   type WhatsAppLogRow,
   whatsAppPurposeTitle,
 } from "@palmpocket/core";
@@ -28,7 +27,7 @@ import { FailedBadge, WhatsAppFailure } from "../_components/WhatsAppFailure";
 
 /**
  * WhatsApp > Sent messages: each send from New message and how far every
- * message got, with the numbers for Insider and send messages on top.
+ * message got, with the totals on top.
  */
 
 export const WHATSAPP_RANGES = ["7d", "30d", "all"] as const;
@@ -248,18 +247,9 @@ function NumberTile({
   );
 }
 
-const PURPOSE_ROWS: {
-  key: keyof InsiderWhatsAppStats["byPurpose"];
-  label: string;
-}[] = [
-  { key: "CAMPAIGN", label: "Sent from New message" },
-  { key: "WAITLIST_JOINED", label: "Welcome message (automatic)" },
-  { key: "INSIDER_CODE", label: "Insider code message (automatic)" },
-];
-
 async function WhatsAppNumbers({ range }: { range: WhatsAppRange }) {
   const days = RANGE_DAYS[range];
-  const stats = await getInsiderWhatsAppStats({
+  const stats = await getCampaignWhatsAppStats({
     days: days ?? undefined,
   });
   const { all } = stats;
@@ -335,52 +325,6 @@ async function WhatsAppNumbers({ range }: { range: WhatsAppRange }) {
                 />
               ) : null}
             </div>
-            <AdminTable>
-              <AdminTableHead>
-                <AdminTableHeaderCell>Message</AdminTableHeaderCell>
-                <AdminTableHeaderCell>Sent</AdminTableHeaderCell>
-                <AdminTableHeaderCell>Delivered</AdminTableHeaderCell>
-                <AdminTableHeaderCell>Read</AdminTableHeaderCell>
-                <AdminTableHeaderCell>Failed</AdminTableHeaderCell>
-              </AdminTableHead>
-              <tbody>
-                {PURPOSE_ROWS.map(({ key, label }) => {
-                  const c = stats.byPurpose[key];
-                  const d = c.DELIVERED + c.READ;
-                  return (
-                    <AdminTableRow key={key}>
-                      <AdminTableCell>{label}</AdminTableCell>
-                      <AdminTableCell>
-                        {c.total.toLocaleString("en-IN")}
-                      </AdminTableCell>
-                      <AdminTableCell>
-                        {d.toLocaleString("en-IN")}{" "}
-                        <span className="text-brand-blue/60">
-                          {percent(d, c.total)}
-                        </span>
-                      </AdminTableCell>
-                      <AdminTableCell>
-                        {c.READ.toLocaleString("en-IN")}{" "}
-                        <span className="text-brand-blue/60">
-                          {percent(c.READ, c.total)}
-                        </span>
-                      </AdminTableCell>
-                      <AdminTableCell>
-                        {c.FAILED.toLocaleString("en-IN")}{" "}
-                        <span className="text-brand-blue/60">
-                          {percent(c.FAILED, c.total)}
-                        </span>
-                        {c.held > 0 ? (
-                          <span className="block text-xs text-brand-blue/60">
-                            + {c.held.toLocaleString("en-IN")} held by Meta
-                          </span>
-                        ) : null}
-                      </AdminTableCell>
-                    </AdminTableRow>
-                  );
-                })}
-              </tbody>
-            </AdminTable>
             {stats.topFailures.length > 0 ? (
               <div>
                 <p className="mb-1 text-sm font-semibold text-brand-blue">
@@ -461,7 +405,7 @@ async function CampaignList({ page }: { page: number }) {
         </a>
       ))}
       <AdminPager
-        pathname="/insiders"
+        pathname="/whatsapp"
         page={page}
         hasNext={hasNext}
         params={{ tab: "sent" }}
@@ -556,7 +500,7 @@ async function CampaignDetail({
         <MessageTable rows={rows} showKind={false} />
       )}
       <AdminPager
-        pathname="/insiders"
+        pathname="/whatsapp"
         page={page}
         hasNext={hasNext}
         params={{ tab: "sent", campaign: id, status }}

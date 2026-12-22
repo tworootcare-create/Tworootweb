@@ -2,7 +2,7 @@ import type { GupshupTemplateSummary } from "./gupshupTemplates";
 import { cleanFixedText, whatsAppValue } from "./values";
 
 /**
- * The parts of an Insiders WhatsApp send that the admin page also needs in
+ * The parts of an admin WhatsApp send that the admin page also needs in
  * the browser (blank kinds, preview text, checks). No database or secrets
  * here, so client components can import it from "@palmpocket/core/campaign-fill".
  */
@@ -10,9 +10,6 @@ import { cleanFixedText, whatsAppValue } from "./values";
 export const CAMPAIGN_FILL_KINDS = [
   "firstName",
   "fullName",
-  "insiderCode",
-  "addressLink",
-  "addressToken",
   "orderNumber",
   "orderStatus",
   "orderItems",
@@ -32,9 +29,6 @@ type MemberKind = Exclude<CampaignFillKind, "text">;
 const PERSON_KINDS = [
   "firstName",
   "fullName",
-  "insiderCode",
-  "addressLink",
-  "addressToken",
 ] as const satisfies readonly MemberKind[];
 
 /**
@@ -88,18 +82,13 @@ export function campaignSlotCount(
   return template.bodyValues + template.buttonValues;
 }
 
-/** A sensible first guess: name, then code, then the address link. */
+/** A sensible first guess: their name, then text staff type. */
 export function suggestCampaignFill(
   template: Pick<GupshupTemplateSummary, "bodyValues" | "buttonValues">,
 ): CampaignFillSlot[] {
-  const body: CampaignFillKind[] = ["firstName", "insiderCode", "addressLink"];
   const slots: CampaignFillSlot[] = [];
-  for (let i = 0; i < template.bodyValues; i++) {
-    const kind = body[i];
-    slots.push(kind ? { kind } : { kind: "text", text: "" });
-  }
-  for (let i = 0; i < template.buttonValues; i++) {
-    slots.push({ kind: "addressToken" });
+  for (let i = 0; i < template.bodyValues + template.buttonValues; i++) {
+    slots.push(i === 0 ? { kind: "firstName" } : { kind: "text", text: "" });
   }
   return slots;
 }
@@ -140,30 +129,22 @@ export function checkCampaignFill(
 }
 
 /**
- * Who a send can go to (owner, 2026-12-11): everyone with a phone number,
- * Insiders and customers together, one row per number.
+ * Who a send can go to (owner, 2026-12-11): customers with a phone number,
+ * one row per number.
  */
 export const CONTACT_GROUPS = [
   "all",
-  "insiders",
-  "customers",
   "bought",
   "notBought",
   "preorder",
-  "noAddress",
-  "addressShared",
 ] as const;
 export type ContactGroup = (typeof CONTACT_GROUPS)[number];
 
 export const CONTACT_GROUP_LABELS: Record<ContactGroup, string> = {
   all: "Everyone",
-  insiders: "Insiders",
-  customers: "Customers (not Insiders)",
   bought: "Bought something",
   notBought: "Signed in, not bought yet",
   preorder: "Has a pre-order",
-  noAddress: "Insiders without a card address",
-  addressShared: "Insiders who shared their address",
 };
 
 export interface ContactFilter {
@@ -188,14 +169,10 @@ export interface ContactRow {
   key: string;
   name: string;
   phone: string;
-  insider: boolean;
-  customer: boolean;
-  insiderCode: string | null;
-  addressShared: boolean;
   orders: number;
   /** Their latest paid order's number, if any. */
   latestOrder: string | null;
-  /** Agreed to marketing messages (Insiders count as agreed). */
+  /** Agreed to marketing messages. */
   marketingOk: boolean;
   joinedAt: string;
 }

@@ -11,7 +11,7 @@ const bodySchema = z.object({
   page: z.number().int().min(1).max(10_000).default(1),
 });
 
-// One page of the people an email can go to (Insiders, customers and
+// One page of the people an email can go to (customers and
 // newsletter subscribers, one row per address), plus the total.
 export const POST = defineAdminRoute(
   { permission: "newsletter:manage", body: bodySchema },

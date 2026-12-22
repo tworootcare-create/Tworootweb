@@ -9,7 +9,7 @@ import {
 } from "../../_components/ui";
 
 interface Discount {
-  kind: "INSIDER" | "COUPON" | "PREORDER";
+  kind: "COUPON" | "PREORDER";
   label: string;
   amount: number;
   freeShipping: boolean;
@@ -19,8 +19,6 @@ interface Discount {
 interface Result {
   ok: true;
   productName: string;
-  insiderPercent: number;
-  insiderMode: "ADD" | "BEST";
   tier: { label: string; percent: number } | null;
   pricing: {
     subtotal: number;
@@ -29,7 +27,6 @@ interface Result {
     shippingFee: number;
     shippingSaved: number;
     total: number;
-    insiderApplied: boolean;
     preorderApplied: boolean;
     rejected: {
       code: string;
@@ -50,7 +47,6 @@ const WHY: Record<string, string> = {
   MIN_ITEMS: "needs more items",
   NO_ELIGIBLE_ITEMS: "doesn't cover this product",
   PREPAID_ONLY: "online payment only",
-  NOT_WITH_INSIDER: "the Insider discount saves more (bigger one wins)",
   NOT_WITH_COUPON: "can't be used with another code here",
   NOT_FOR_PREORDERS: "isn't set to work on pre-orders",
   PREORDERS_ONLY: "only works on pre-orders",
@@ -65,7 +61,6 @@ export function PriceChecker({
 }) {
   const [variantId, setVariantId] = useState(items[0]?.id ?? "");
   const [quantity, setQuantity] = useState(1);
-  const [insider, setInsider] = useState(true);
   const [preorder, setPreorder] = useState(false);
   const [codes, setCodes] = useState("");
   const [result, setResult] = useState<Result | null>(null);
@@ -80,7 +75,6 @@ export function PriceChecker({
         body: JSON.stringify({
           variantId,
           quantity,
-          insider,
           preorder,
           codes: codes
             .split(/[\s,]+/)
@@ -101,7 +95,7 @@ export function PriceChecker({
         .catch(() => setError("Couldn't work it out. Try again."));
     }, 300);
     return () => clearTimeout(timer);
-  }, [variantId, quantity, insider, preorder, codes]);
+  }, [variantId, quantity, preorder, codes]);
 
   const p = result?.pricing;
   return (
@@ -109,8 +103,8 @@ export function PriceChecker({
       <div>
         <h2 className="text-lg font-semibold text-brand-blue">Price checker</h2>
         <p className="text-sm text-brand-blue/70">
-          Try any product, with or without the Insider discount, as a normal
-          order or a pre-order, with any codes. Uses the same maths as checkout.
+          Try any product, as a normal order or a pre-order, with any codes.
+          Uses the same maths as checkout.
         </p>
       </div>
       <div className="grid gap-3 md:grid-cols-[1fr_7rem]">
@@ -141,14 +135,6 @@ export function PriceChecker({
         </Field>
       </div>
       <div className="flex flex-wrap gap-4 text-sm text-brand-blue">
-        <label className="flex items-center gap-2">
-          <input
-            type="checkbox"
-            checked={insider}
-            onChange={(e) => setInsider(e.target.checked)}
-          />
-          Customer is an Insider
-        </label>
         <label className="flex items-center gap-2">
           <input
             type="checkbox"
@@ -195,16 +181,9 @@ export function PriceChecker({
           />
           <Row label="Customer pays" value={rupees(p.total)} bold />
           <ul className="mt-3 flex flex-col gap-1 text-brand-blue/70">
-            {insider && !p.insiderApplied ? (
-              <li>
-                Insider {result.insiderPercent}% not used: bigger one wins is
-                on, and the other offer saves more.
-              </li>
-            ) : null}
             {preorder && result.tier && !p.preorderApplied ? (
               <li>
-                {result.tier.label} discount not used: the Insider discount
-                saves more.
+                {result.tier.label} discount not used: another offer saves more.
               </li>
             ) : null}
             {p.rejected.map((r) => (
@@ -222,10 +201,6 @@ export function PriceChecker({
                 it right now.
               </li>
             ))}
-            <li>
-              Insider discount works as:{" "}
-              {result.insiderMode === "ADD" ? "add on top" : "bigger one wins"}.
-            </li>
           </ul>
         </div>
       ) : null}

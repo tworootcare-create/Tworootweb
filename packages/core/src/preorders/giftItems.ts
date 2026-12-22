@@ -14,8 +14,8 @@ export interface GiftableItem {
 }
 
 /**
- * Every product size and colour that can be given free (mystery boxes, the
- * Insider gift, free item coupons): gift-only products first, then the rest.
+ * Every product size and colour that can be given free (mystery boxes,
+ * free item coupons): gift-only products first, then the rest.
  */
 export async function listGiftableItems(): Promise<GiftableItem[]> {
   const variants = await prisma.productVariant.findMany({

@@ -32,7 +32,7 @@ export const couponDraftSchema = z.object({
   categoryIds: z.array(z.string().max(64)).max(200),
   productIds: z.array(z.string().max(64)).max(500),
   excludeSaleItems: z.boolean(),
-  audience: z.enum(["EVERYONE", "FIRST_ORDER", "INSIDERS", "SPECIFIC"]),
+  audience: z.enum(["EVERYONE", "FIRST_ORDER", "SPECIFIC"]),
   allowedContacts: z.array(z.string().max(254)).max(1000),
   minOrderValue: optionalNumber,
   minItems: optionalNumber,

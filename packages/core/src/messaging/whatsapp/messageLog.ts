@@ -25,7 +25,7 @@ export interface WhatsAppLogRow {
   templateName: string | null;
   /** Masked number. */
   phone: string;
-  /** Insider or customer name, null for a test send. */
+  /** Customer name, null for a test send. */
   name: string | null;
   status: WhatsAppStatus;
   failureReason: string | null;
@@ -85,7 +85,6 @@ export async function listWhatsAppMessages(
       deliveredAt: true,
       readAt: true,
       failedAt: true,
-      waitlistEntry: { select: { fullName: true } },
       customer: { select: { name: true } },
     },
   });
@@ -95,7 +94,7 @@ export async function listWhatsAppMessages(
       purpose: row.purpose,
       templateName: row.templateName,
       phone: maskPhone(row.phone),
-      name: row.waitlistEntry?.fullName ?? row.customer?.name ?? null,
+      name: row.customer?.name ?? null,
       status: row.status,
       failureReason: row.failureReason,
       failureCode: row.failureCode,

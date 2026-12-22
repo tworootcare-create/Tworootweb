@@ -343,11 +343,11 @@ export async function SalesBySourceSection({ scope }: { scope: ReportScope }) {
             </div>
             <div className="flex min-w-0 flex-col gap-2">
               <p className="text-sm font-medium">
-                Where Insiders first came from (their signup)
+                Where launch list signups first came from
               </p>
               {sales.firstSignup.length === 0 ? (
                 <p className="text-brand-blue/70">
-                  No orders from signed-up Insiders in this time range.
+                  No orders from launch list signups in this time range.
                 </p>
               ) : (
                 <AdminTable scroll>

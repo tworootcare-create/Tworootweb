@@ -1,6 +1,6 @@
 import { EMAIL_GROUPS, EMAIL_KINDS } from "@palmpocket/core";
 import { z } from "zod";
-import { webUrl } from "../insiders/_lib/insiderMail";
+import { webUrl } from "../_lib/webUrl";
 
 const day = z
   .string()
@@ -45,8 +45,8 @@ export const emailContentSchema = z.object({
 
 /** Links in the email point at the storefront; the secret signs unsubscribes. */
 export function emailContext() {
-  return { siteUrl: webUrl(), secret: process.env.INSIDER_LINK_SECRET };
+  return { siteUrl: webUrl(), secret: process.env.UNSUBSCRIBE_LINK_SECRET };
 }
 
 export const NO_LINK_SECRET =
-  "Unsubscribe links can't be made yet: INSIDER_LINK_SECRET is missing. Ask the developer to add it.";
+  "Unsubscribe links can't be made yet: UNSUBSCRIBE_LINK_SECRET is missing. Ask the developer to add it.";

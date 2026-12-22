@@ -17,7 +17,7 @@ import {
 
 /**
  * Books claimed parcels on iThink and saves each answer on its Shipment row.
- * Shared by Insider cards and orders. One parcel per Add Order call, a few
+ * One parcel per Add Order call, a few
  * at a time: a refusal or a slow reply then only touches its own parcel
  * (2026-11-26, a batch of 10 lost its reply and every card was stuck).
  */

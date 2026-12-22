@@ -17,7 +17,6 @@ function status(
     endsAt: null,
     opensAt: null,
     expectedShipDate: null,
-    insiderPercent: 0,
   };
 }
 

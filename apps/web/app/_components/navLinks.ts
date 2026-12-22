@@ -1,6 +1,5 @@
 // One nav for every page, desktop and mobile (owner, 2026-11-24): the
-// Homepage links (Figma 758:2246) everywhere. "find your moment" is off the nav
-// for now (client feedback 2026-11-16), "insiders" stays as a plain link.
+// Homepage links (Figma 758:2246) everywhere.
 // Names, order and hidden links come from admin (Site text > Header and
 // menus); where each link goes is fixed in core's SITE_LAYOUTS.
 import {
@@ -20,7 +19,6 @@ const NAV_TEXT: Record<string, SiteTextKey> = {
   pickleball: "nav.pickleball",
   pilates: "nav.pilates",
   ourStory: "nav.ourStory",
-  insiders: "nav.insiders",
 };
 
 const NAV_HREF = new Map<string, string | undefined>(

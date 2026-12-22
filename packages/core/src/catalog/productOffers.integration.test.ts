@@ -47,8 +47,7 @@ describe.skipIf(!process.env.DATABASE_URL)(
       await coupon("EXPIRED", { endsAt: new Date(Date.now() - 60000) });
       await coupon("OFF", { isActive: false });
       await coupon("PREORDERONLY", { appliesTo: "PREORDERS" });
-      await coupon("INSIDERS", {
-        audience: "INSIDERS",
+      await coupon("AUTO", {
         autoApply: true,
         minOrderValue: 2000,
       });
@@ -68,27 +67,18 @@ describe.skipIf(!process.env.DATABASE_URL)(
         .filter((offer) => offer.id.startsWith("coupon-"))
         .map((offer) => offer.id.slice("coupon-".length))
         .filter((id) => Object.values(ids).includes(id));
-      expect(mine.sort()).toEqual(
-        [ids.SHOWN, ids.MYCATEGORY, ids.INSIDERS].sort(),
-      );
+      expect(mine.sort()).toEqual([ids.SHOWN, ids.MYCATEGORY, ids.AUTO].sort());
 
       const shown = offers.find((o) => o.id === `coupon-${ids.SHOWN}`)!;
       expect(shown).toMatchObject({
         kind: "CODE",
         code: `T${tag}SHOWN`,
         tag: "10% off",
-        locked: null,
       });
 
-      const insiders = offers.find((o) => o.id === `coupon-${ids.INSIDERS}`)!;
-      expect(insiders).toMatchObject({
-        kind: "AUTO",
-        code: null,
-        locked: "Insiders only",
-      });
-      expect(insiders.detail).toBe(
-        "10% off · on ₹2,000+ · applied in your bag",
-      );
+      const auto = offers.find((o) => o.id === `coupon-${ids.AUTO}`)!;
+      expect(auto).toMatchObject({ kind: "AUTO", code: null });
+      expect(auto.detail).toBe("10% off · on ₹2,000+ · applied in your bag");
     });
   },
 );

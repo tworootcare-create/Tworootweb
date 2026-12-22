@@ -31,8 +31,8 @@ function sourceKey(o: {
 
 /**
  * Orders and revenue by where the shopper came from: the visit they bought
- * on ("last visit"), and for Insiders the link they first signed up from
- * ("first came from").
+ * on ("last visit"), and for launch list signups the link they first came
+ * from ("first came from").
  */
 export async function getSalesBySource(range: AnalyticsRange): Promise<{
   lastVisit: SalesBySourceRow[];
@@ -73,38 +73,21 @@ export async function getSalesBySource(range: AnalyticsRange): Promise<{
   // Orders from before this report existed have no landing page saved.
   const recorded = orders.filter((o) => o.landingPage !== null);
 
-  const emails = [
-    ...new Set(orders.map((o) => o.contactEmail).filter(Boolean)),
-  ] as string[];
   const phones = [
     ...new Set(orders.map((o) => o.contactPhone).filter(Boolean)),
   ] as string[];
-  const signups =
-    emails.length || phones.length
-      ? await prisma.waitlistEntry.findMany({
-          where: {
-            OR: [
-              ...(emails.length ? [{ email: { in: emails } }] : []),
-              ...(phones.length ? [{ phone: { in: phones } }] : []),
-            ],
-          },
-          select: {
-            email: true,
-            phone: true,
-            utmSource: true,
-            referrerHost: true,
-          },
-        })
-      : [];
-  const signupOf = (o: {
-    contactEmail: string | null;
-    contactPhone: string | null;
-  }) =>
-    signups.find(
-      (s) =>
-        (o.contactEmail && s.email === o.contactEmail) ||
-        (o.contactPhone && s.phone === o.contactPhone),
-    );
+  const signups = phones.length
+    ? await prisma.launchSignup.findMany({
+        where: { phone: { in: phones } },
+        select: {
+          phone: true,
+          utmSource: true,
+          referrerHost: true,
+        },
+      })
+    : [];
+  const signupOf = (o: { contactPhone: string | null }) =>
+    signups.find((s) => o.contactPhone && s.phone === o.contactPhone);
 
   return {
     lastVisit: tally(

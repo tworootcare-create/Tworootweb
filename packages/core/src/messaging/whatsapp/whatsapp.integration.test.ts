@@ -21,7 +21,11 @@ describe.skipIf(!process.env.DATABASE_URL)(
   "WhatsApp sends (dev DB)",
   { timeout: 30000 },
   () => {
-    const purposes: WhatsAppPurpose[] = ["SIGN_IN_CODE", "WAITLIST_JOINED"];
+    const purposes: WhatsAppPurpose[] = [
+      "SIGN_IN_CODE",
+      "ORDER_CANCELLED",
+      "ORDER_DELIVERED",
+    ];
     // Test numbers in a range no real customer has.
     const phone = `+9190000${String(Date.now()).slice(-5)}`;
     let saved: Awaited<ReturnType<typeof prisma.whatsAppTemplate.findMany>> =
@@ -43,8 +47,8 @@ describe.skipIf(!process.env.DATABASE_URL)(
             isActive: true,
           },
           {
-            purpose: "WAITLIST_JOINED",
-            gupshupTemplateId: "tpl-waitlist",
+            purpose: "ORDER_CANCELLED",
+            gupshupTemplateId: "tpl-cancelled",
             variables: ["firstName"],
             headerType: "IMAGE",
             headerImageUrl: "https://blob.example/w.jpg",
@@ -69,7 +73,7 @@ describe.skipIf(!process.env.DATABASE_URL)(
       const messageId = `m-${crypto.randomUUID()}`;
       const result = await sendWhatsApp(
         {
-          purpose: "WAITLIST_JOINED",
+          purpose: "ORDER_CANCELLED",
           phone,
           values: { firstName: "Test" },
         },
@@ -136,17 +140,17 @@ describe.skipIf(!process.env.DATABASE_URL)(
       ).toEqual({ status: "skipped", reason: "NOT_CONFIGURED" });
       expect(
         await sendWhatsApp(
-          { purpose: "INSIDER_CODE", phone, values: {} },
+          { purpose: "ORDER_DELIVERED", phone, values: {} },
           { config, fetchImpl: acceptingFetch("never") },
         ),
       ).toMatchObject({ status: "skipped", reason: "TEMPLATE_OFF" });
     });
 
-    it("STOP blocks waitlist messages but not sign-in codes", async () => {
+    it("STOP blocks order messages but not sign-in codes", async () => {
       await recordWhatsAppOptOut(phone);
       expect(
         await sendWhatsApp(
-          { purpose: "WAITLIST_JOINED", phone, values: { firstName: "T" } },
+          { purpose: "ORDER_CANCELLED", phone, values: { firstName: "T" } },
           { config, fetchImpl: acceptingFetch(`m-${crypto.randomUUID()}`) },
         ),
       ).toEqual({ status: "skipped", reason: "OPTED_OUT" });

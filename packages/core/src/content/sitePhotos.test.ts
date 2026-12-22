@@ -16,7 +16,7 @@ describe("site photo spots", () => {
       focus: "CENTER",
       replaced: false,
     });
-    expect(photos["shared.plank"].focus).toBe("CENTER");
+    expect(photos["contact.photo"].focus).toBe("CENTER");
   });
 
   it("uses an upload, its phone photo and description", () => {

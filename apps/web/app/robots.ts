@@ -37,8 +37,6 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
       userAgent: "*",
       allow: "/",
       // Private or per-shopper pages: no value in search results.
-      // "/insider/" (with the slash) is the signed links from Insider
-      // emails; the public /insiders page stays crawlable.
       disallow: [
         "/api/",
         "/account",
@@ -47,7 +45,6 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
         "/login",
         "/search",
         "/review",
-        "/insider/",
         "/newsletter/",
         "/email/",
       ],

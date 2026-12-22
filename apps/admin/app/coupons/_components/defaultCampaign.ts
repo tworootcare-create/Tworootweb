@@ -9,7 +9,6 @@ export const DEFAULT_CAMPAIGN = (today: string): PreorderCampaignInput => ({
   startDate: today,
   expectedShipDate: null,
   productIds: [],
-  insiderGiftVariantId: null,
   tiers: [
     {
       label: "Tier 1",

@@ -13,7 +13,6 @@ export interface SessionBody {
   name: string | null;
   email: string | null;
   phone: string | null;
-  insider: { code: string; percent: number } | null;
 }
 
 /**
@@ -30,9 +29,6 @@ export async function sessionBodyFor(
     name: account.name,
     email: account.emailVerified ? account.email : null,
     phone: account.phoneVerified ? account.phone : null,
-    insider: account.insider
-      ? { code: account.insider.code, percent: account.insider.percent }
-      : null,
   };
 }
 

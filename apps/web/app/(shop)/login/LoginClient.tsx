@@ -20,7 +20,7 @@ export function LoginClient({ next }: { next: string }) {
   return (
     <SignInPanel
       heading="Sign in"
-      intro="We'll send a one-time code. Waitlist members, use the same email or phone."
+      intro="We'll send a one-time code."
       onDone={async ({ needsName }) => {
         if (needsName) {
           setAskName(true);

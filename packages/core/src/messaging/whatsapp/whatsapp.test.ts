@@ -29,17 +29,16 @@ describe("WhatsApp template values", () => {
       "482913",
     ]);
     expect(
-      buildTemplateParams(["firstName", "insiderCode", "addressToken"], {
+      buildTemplateParams(["firstName", "orderNumber", "orderNumber"], {
         firstName: "Priya",
-        insiderCode: "PAL4821",
-        addressToken: "abc.123.sig",
+        orderNumber: "PNP1002",
       }),
-    ).toEqual(["Priya", "PAL4821", "abc.123.sig"]);
+    ).toEqual(["Priya", "PNP1002", "PNP1002"]);
   });
 
   it("sends nothing when a value is missing", () => {
     expect(buildTemplateParams(["firstName"], { firstName: " " })).toBeNull();
-    expect(buildTemplateParams(["insiderCode"], {})).toBeNull();
+    expect(buildTemplateParams(["orderNumber"], {})).toBeNull();
   });
 
   it("repeats the sign-in code for the Copy code button", () => {
@@ -51,7 +50,7 @@ describe("WhatsApp template values", () => {
       "482913",
       "482913",
     ]);
-    expect(signInParams("WAITLIST_JOINED", ["Priya"])).toEqual(["Priya"]);
+    expect(signInParams("ORDER_CONFIRMED", ["Priya"])).toEqual(["Priya"]);
     expect(signInParams("SIGN_IN_CODE", null)).toBeNull();
   });
 
@@ -240,11 +239,11 @@ describe("Gupshup webhook", () => {
 
 describe("checkWhatsAppTemplate", () => {
   const base = {
-    purpose: "INSIDER_CODE" as const,
+    purpose: "ORDER_CONFIRMED" as const,
     gupshupTemplateId: "tpl",
-    templateName: "pp_insider_code",
+    templateName: "pp_order_confirmed",
     language: "en",
-    variables: ["firstName", "insiderCode", "addressToken"],
+    variables: ["firstName", "orderNumber", "orderNumber"],
     headerType: "IMAGE" as const,
     headerImageUrl: "https://blob.example/card.jpg",
     previewText: "",

@@ -3,6 +3,11 @@
 One repo, two Next.js apps, one Postgres database. The base came from an existing store platform, so cart, checkout,
 coupons, returns, invoices and delivery already exist in code. They are hidden until launch.
 
+The base platform's Insiders program (member codes, Insider discount and pricing mode, printed cards, invites,
+Insider week) and its name and email waitlist were removed on 2026-12-22. The launch list (`LaunchSignup`) is the only
+signup list. Offers come from coupons and the pre-order tiers only, and percentages are always worked out on the
+original price.
+
 ## How a request flows
 
 1. `apps/web/proxy.ts` looks at the site mode (saved in `SiteSetting`).
@@ -25,5 +30,11 @@ coupons, returns, invoices and delivery already exist in code. They are hidden u
 
 ## Sign-in
 
-Shoppers and staff use separate secrets and cookies (`pp_session`, `pp_admin_session`), so one can never act as the other.
-Staff access is checked by permission in `packages/auth`.
+Shoppers sign in with an email or a mobile number and a one-time code. Shoppers and staff use separate secrets and cookies
+(`pp_session`, `pp_admin_session`), so one can never act as the other. Staff access is checked by permission in
+`packages/auth`.
+
+## Email links
+
+Unsubscribe links in newsletters and admin emails are signed with `UNSUBSCRIBE_LINK_SECRET` (same value in web and admin),
+see `packages/core/src/links`.

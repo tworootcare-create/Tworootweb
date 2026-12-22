@@ -1,5 +1,5 @@
 import { prisma } from "@palmpocket/database";
-import { refreshCardShipments, type IthinkDeps } from "./cardShipments";
+import type { IthinkDeps } from "./ithinkDeps";
 import { refreshOrderShipments, type OrderEvent } from "./orderShipments";
 import { refreshReturnPickups } from "./returnShipments";
 import { OPEN_SHIPMENT_STATUSES } from "./shipmentStatus";
@@ -88,18 +88,6 @@ export async function handleIthinkWebhook(
     }
     changed += result.changed;
     events.push(...result.events);
-  }
-
-  const cardIds = rows
-    .filter((r) => r.kind === "INSIDER_CARD")
-    .map((r) => r.id);
-  if (ok && cardIds.length > 0) {
-    const result = await refreshCardShipments(
-      { startedAt, shipmentIds: cardIds, max: cardIds.length },
-      deps,
-    );
-    if (result.ok) changed += result.changed;
-    else ok = false;
   }
 
   const returnIds = rows.filter((r) => r.kind === "RETURN").map((r) => r.id);

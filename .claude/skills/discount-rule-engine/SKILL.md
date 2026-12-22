@@ -35,6 +35,10 @@ thing that breaks when the business asks for a new discount type.
   `apps/admin` re-implements discount math locally, per root `CLAUDE.md`
   ground rule 3.
 
+- **Percentages are worked out on the original price.** There is no
+  Insider discount or "stack mode" setting any more (removed 2026-12-22);
+  coupons and pre-order tiers are the only discounts.
+
 ## Before adding a new discount type
 
 Check `docs/OPEN_DECISIONS.md` first, a new discount shape used to be an

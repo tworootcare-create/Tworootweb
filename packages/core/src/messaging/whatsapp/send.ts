@@ -6,7 +6,7 @@ import {
   type GupshupConfig,
 } from "./gupshupClient";
 import { getSiteSetting } from "../../settings/siteSetting";
-import { publicSiteUrl } from "./memberValues";
+import { publicSiteUrl } from "./siteUrl";
 import {
   WHATSAPP_PURPOSES,
   buildTemplateParams,
@@ -14,12 +14,7 @@ import {
 } from "./purposes";
 import { shortIndianDate } from "./values";
 
-const SITE_WIDE_KEYS = [
-  "insidersLink",
-  "siteLink",
-  "preorderDate",
-  "publicLaunchDate",
-];
+const SITE_WIDE_KEYS = ["siteLink", "preorderDate"];
 
 /**
  * Links and dates any message (except the sign-in code) can use. Only read
@@ -33,11 +28,7 @@ export async function siteWideValues(
   const setting = await getSiteSetting();
   return {
     siteLink: site,
-    insidersLink: `${site}/insiders`,
     preorderDate: shortIndianDate(setting.launchAt),
-    publicLaunchDate: setting.publicLaunchAt
-      ? shortIndianDate(setting.publicLaunchAt)
-      : undefined,
   };
 }
 
@@ -46,7 +37,6 @@ export interface SendWhatsAppInput {
   /** E.164 */
   phone: string;
   values: Record<string, string | undefined>;
-  waitlistEntryId?: string;
   customerId?: string;
 }
 
@@ -115,7 +105,7 @@ export async function isOptedOut(phone: string): Promise<boolean> {
 
 /**
  * Sends one WhatsApp template message and logs it. Never throws: callers
- * (signup, sign-in, the Insider send) carry on whatever happens here.
+ * (sign-in, order updates, admin sends) carry on whatever happens here.
  * `force` sends a template that is switched off, for the admin test.
  */
 export async function sendWhatsApp(
@@ -166,7 +156,6 @@ export async function sendWhatsApp(
           template.headerType === "IMAGE" && info.allowsImage
             ? template.headerImageUrl
             : null,
-        waitlistEntryId: input.waitlistEntryId,
         customerId: input.customerId,
       },
       config,
@@ -186,7 +175,6 @@ export interface DeliverTemplateInput {
   templateName: string | null;
   params: string[];
   imageUrl?: string | null;
-  waitlistEntryId?: string;
   customerId?: string;
   campaignId?: string;
 }
@@ -211,7 +199,6 @@ export async function deliverTemplate(
       purpose: input.purpose,
       phone: input.phone,
       templateName: input.templateName,
-      waitlistEntryId: input.waitlistEntryId,
       customerId: input.customerId,
       campaignId: input.campaignId,
     },

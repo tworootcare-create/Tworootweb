@@ -36,7 +36,6 @@ import {
   SortedItems,
 } from "@/_components/CollectionSort";
 import { ReviewWall } from "@/_components/ReviewWall";
-import { JoinMovementSection } from "@/_components/JoinMovementSection";
 import { InstagramGrid } from "@/_components/InstagramGrid";
 import { ScrollCarousel } from "@/_components/ScrollCarousel";
 import { CtaLink } from "@/_components/CtaLink";
@@ -58,7 +57,7 @@ import { ScrollArrows } from "@/_components/ScrollArrows";
 // layout that doesn't exist in the file.
 //
 // Below the grids, Figma repeats a "find your moment" mini CTA, a reviews
-// wall, a full "Join the Movement" CTA, and an Instagram grid, each a
+// wall and an Instagram grid, each a
 // page-specific variant (different heading/button copy, some with extra
 // elements) of the same sections Homepage uses, not literal duplicates to
 // skip. The reviews wall reuses Homepage's HOME_WALL surface rather than a
@@ -202,7 +201,7 @@ function CategorySection({
   );
 }
 
-// Figma node 760:3981, a smaller CTA than JoinMovementSection (single-line
+// Figma node 760:3981, a small CTA (single-line
 // heading, no illustration), unique to the Collection page.
 function FindYourWeiSection() {
   return (
@@ -374,7 +373,7 @@ export default async function CollectionPage({
             className="pointer-events-none absolute left-6 top-6 origin-top-left scale-75 desk:left-[calc(50%-26.125rem)] desk:top-[2.2106rem] desk:scale-100"
           />
           {/* Figma node 760:4191, straddles the boundary with the category
-            nav below it, same overlap pattern as JoinMovementSection's
+            nav below it, same overlap pattern as the old join section's
             illustration straddling above its section. */}
           <Image
             src="/images/collection/illustration-pilates-hero.svg"
@@ -531,7 +530,7 @@ export default async function CollectionPage({
         ) : (
           // Client feedback 2026-11-16: category pages close like the
           // product page, brand points, the comparison table and this
-          // category's reviews, then Join the Movement.
+          // category's reviews.
           <>
             <section className="flex flex-col items-center bg-brand-green px-3 pb-14 pt-14 desk:px-14 desk:py-[4.5rem]">
               <div className="flex w-full max-w-[90rem] flex-col gap-6 desk:flex-row">
@@ -552,8 +551,6 @@ export default async function CollectionPage({
             />
           </>
         )}
-
-        <JoinMovementSection buttonLabel="Move With Palm & Pocket" />
 
         <InstagramGrid
           photos={instagramPhotos}

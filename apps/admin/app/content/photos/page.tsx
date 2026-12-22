@@ -88,10 +88,10 @@ export default async function SitePhotosPage({
         </h2>
         <p className="text-sm text-brand-blue/70">
           The hand-drawn arrows, underlines, circles, stamps and highlights, the
-          footer art and the waitlist card pictures can&apos;t be changed here.
-          Each one is drawn to sit on a particular word or edge of the design,
-          so a different picture would look broken. Ask the designer if one
-          needs to change.
+          footer art and the coming soon page artwork can&apos;t be changed
+          here. Each one is drawn to sit on a particular word or edge of the
+          design, so a different picture would look broken. Ask the designer if
+          one needs to change.
         </p>
       </AdminCard>
     </main>

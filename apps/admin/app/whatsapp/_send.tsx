@@ -21,7 +21,6 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { IMAGE_PRESETS, UPLOAD_HELP, uploadImage } from "../_lib/imageUpload";
 import {
-  AdminBadge,
   AdminButton,
   AdminInput,
   AdminSelect,
@@ -41,10 +40,10 @@ import {
 
 /**
  * WhatsApp > New message (owner, 2026-12-11): one step at a time. Pick an
- * approved template, fill its blanks, tick the people (Insiders and
- * customers, one row per number), then check and send. Who may get what is
+ * approved template, fill its blanks, tick the people (customers, one
+ * row per number), then check and send. Who may get what is
  * decided in core (contacts.ts): marketing only to people who agreed,
- * utility only to Insiders and buyers, STOP always left out.
+ * utility only to buyers, STOP always left out.
  */
 
 type Template = GupshupTemplateSummary & { suggestedFill: CampaignFillSlot[] };
@@ -77,8 +76,6 @@ const DAILY_LIMIT_HINT = 250;
 const BODY_KINDS: CampaignFillKind[] = [
   "firstName",
   "fullName",
-  "insiderCode",
-  "addressLink",
   "orderNumber",
   "orderStatus",
   "orderItems",
@@ -86,12 +83,7 @@ const BODY_KINDS: CampaignFillKind[] = [
   "orderLink",
   "text",
 ];
-const BUTTON_KINDS: CampaignFillKind[] = [
-  "addressToken",
-  "orderNumber",
-  "insiderCode",
-  "text",
-];
+const BUTTON_KINDS: CampaignFillKind[] = ["orderNumber", "text"];
 
 const STEPS = [
   { n: 1, label: "Message" },
@@ -283,7 +275,7 @@ function FillEditor({
   async function upload(file: File) {
     setUploading(true);
     const result = await uploadImage(
-      "/api/insiders/whatsapp/image",
+      "/api/whatsapp/campaign/image",
       file,
       IMAGE_PRESETS.whatsapp,
     );
@@ -357,9 +349,6 @@ function FillEditor({
         <p className="text-xs text-brand-blue/70">
           Button links: for a View or Track order button whose Gupshup link ends
           in /account/orders/{"{{1}}"}, pick &ldquo;Latest order: number&rdquo;.
-          For the address form (https://www.palmandpocket.com/insider/address?t=
-          {"{{1}}"}
-          ), pick &ldquo;Address form link (end of the button link)&rdquo;.
         </p>
       ) : null}
       {fill.some((slot) =>
@@ -471,7 +460,7 @@ function PeopleStep({
         rows: ContactRow[];
         total: number;
         pageSize: number;
-      }>("/api/insiders/whatsapp/contacts", {
+      }>("/api/whatsapp/campaign/contacts", {
         filter: JSON.parse(filterKey) as ContactFilter,
         page,
       });
@@ -551,7 +540,7 @@ function PeopleStep({
         ))}
       </div>
       <div className="grid gap-3 sm:grid-cols-[1fr_10rem_10rem]">
-        <Field label="Search" hint="Name, phone number or Insider code.">
+        <Field label="Search" hint="Name or phone number.">
           <AdminInput
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -633,7 +622,6 @@ function PeopleStep({
               </AdminTableHeaderCell>
               <AdminTableHeaderCell>Name</AdminTableHeaderCell>
               <AdminTableHeaderCell>Phone</AdminTableHeaderCell>
-              <AdminTableHeaderCell>Who</AdminTableHeaderCell>
               <AdminTableHeaderCell>Orders</AdminTableHeaderCell>
               <AdminTableHeaderCell>Latest order</AdminTableHeaderCell>
               <AdminTableHeaderCell>Offers OK</AdminTableHeaderCell>
@@ -653,23 +641,8 @@ function PeopleStep({
                   </AdminTableCell>
                   <AdminTableCell>
                     <span className="block">{row.name || "No name yet"}</span>
-                    {row.insiderCode ? (
-                      <span className="text-xs text-brand-blue/60">
-                        {row.insiderCode}
-                      </span>
-                    ) : null}
                   </AdminTableCell>
                   <AdminTableCell>{row.phone}</AdminTableCell>
-                  <AdminTableCell>
-                    <span className="flex flex-wrap gap-1">
-                      {row.insider ? (
-                        <AdminBadge tone="active">Insider</AdminBadge>
-                      ) : null}
-                      {row.customer ? (
-                        <AdminBadge tone="pending">Customer</AdminBadge>
-                      ) : null}
-                    </span>
-                  </AdminTableCell>
                   <AdminTableCell>{row.orders || "-"}</AdminTableCell>
                   <AdminTableCell>{row.latestOrder ?? "-"}</AdminTableCell>
                   <AdminTableCell>
@@ -706,10 +679,9 @@ function PeopleStep({
         </div>
       ) : null}
       <p className="text-xs text-brand-blue/60">
-        &ldquo;Offers OK&rdquo; means they agreed to marketing messages
-        (Insiders, and customers who ticked WhatsApp offers at checkout).
+        &ldquo;Offers OK&rdquo; means they ticked WhatsApp offers at checkout.
         Marketing templates only go to them. Order-type (utility) templates go
-        to Insiders and anyone who bought.
+        to anyone who bought.
       </p>
     </div>
   );
@@ -741,9 +713,9 @@ function PlanSummary({
     plan.noPermission > 0 &&
       (category === "MARKETING"
         ? `${people(plan.noPermission)} ${one(plan.noPermission, "hasn't", "haven't")} agreed to offers on WhatsApp`
-        : `${people(plan.noPermission)} ${one(plan.noPermission, "isn't an Insider and hasn't", "aren't Insiders and haven't")} bought yet`),
+        : `${people(plan.noPermission)} ${one(plan.noPermission, "hasn't", "haven't")} bought yet`),
     plan.missingValue > 0 &&
-      `${people(plan.missingValue)} ${one(plan.missingValue, "doesn't", "don't")} have something a blank needs (an order, Insider code, address link or name)`,
+      `${people(plan.missingValue)} ${one(plan.missingValue, "doesn't", "don't")} have something a blank needs (an order or a name)`,
     plan.alreadyGot > 0 &&
       `${people(plan.alreadyGot)} already got this template`,
     plan.undeliverable > 0 &&
@@ -845,7 +817,7 @@ export function WhatsAppSender({ canManage }: { canManage: boolean }) {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const response = await fetch("/api/insiders/whatsapp/templates").catch(
+      const response = await fetch("/api/whatsapp/campaign/templates").catch(
         () => null,
       );
       const data = (await response?.json().catch(() => null)) as {
@@ -897,7 +869,7 @@ export function WhatsAppSender({ canManage }: { canManage: boolean }) {
     const timer = setTimeout(async () => {
       setPlanning(true);
       const data = await postJson<Plan>(
-        "/api/insiders/whatsapp/plan",
+        "/api/whatsapp/campaign/plan",
         JSON.parse(planKey),
       );
       setPlanning(false);
@@ -942,7 +914,7 @@ export function WhatsAppSender({ canManage }: { canManage: boolean }) {
   async function sendTest() {
     if (!template || problem) return;
     setTesting(true);
-    const result = await postJson("/api/insiders/whatsapp/test", {
+    const result = await postJson("/api/whatsapp/campaign/test", {
       templateId: template.id,
       fill,
       headerImageUrl: imageUrl,
@@ -970,7 +942,7 @@ export function WhatsAppSender({ canManage }: { canManage: boolean }) {
     if (!ok) return;
 
     const started = await postJson<{ id: string; keys: string[] }>(
-      "/api/insiders/whatsapp/campaigns",
+      "/api/whatsapp/campaign/campaigns",
       {
         templateId: template.id,
         fill,
@@ -1006,7 +978,7 @@ export function WhatsAppSender({ canManage }: { canManage: boolean }) {
         sent: number;
         failed: number;
         skipped: number;
-      }>(`/api/insiders/whatsapp/campaigns/${started.id}/send`, {
+      }>(`/api/whatsapp/campaign/campaigns/${started.id}/send`, {
         keys: batch,
       });
       if (result.ok) {
@@ -1231,7 +1203,7 @@ export function WhatsAppSender({ canManage }: { canManage: boolean }) {
                   )}
                   {!canManage ? (
                     <span className="text-sm text-brand-blue/70">
-                      Ask someone who can manage Insiders to send this.
+                      Ask someone who can send WhatsApps to send this.
                     </span>
                   ) : null}
                 </div>

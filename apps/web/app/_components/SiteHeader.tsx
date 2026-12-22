@@ -18,7 +18,7 @@ import { showsCategoryLink } from "../../lib/hiddenCategories";
 // header zone, green announcement bar, green text and icons, with the
 // recolored copies of the header SVGs from images/header/inverted.
 // The same header on every page (owner, 2026-11-24). About Us and Contact
-// used to have their own (wordmark logo, no insiders, shipping line only).
+// used to have their own (wordmark logo, shipping line only).
 export async function SiteHeader({ inverted = false }: { inverted?: boolean }) {
   const [hiddenSlugs, { freeShippingThreshold }, preorderStatus, content] =
     await Promise.all([

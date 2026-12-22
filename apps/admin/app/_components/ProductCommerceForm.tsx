@@ -93,8 +93,8 @@ export function ProductCommerceForm({
         </label>
         <p className="text-xs text-brand-blue/60">
           For mystery boxes and other giveaways. It keeps its stock in Inventory
-          and can be given free by a pre-order tier, the Insider gift or a free
-          item coupon, but never shows in the shop.
+          and can be given free by a pre-order tier or a free item coupon, but
+          never shows in the shop.
         </p>
       </AdminCard>
       <AdminCard className="flex flex-col gap-3">

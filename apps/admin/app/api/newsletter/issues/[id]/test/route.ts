@@ -2,7 +2,7 @@ import { getStaffAccess } from "@palmpocket/auth";
 import { sendNewsletterTest } from "@palmpocket/core";
 import { NextResponse } from "next/server";
 import { defineAdminRoute } from "../../../../_lib/defineAdminRoute";
-import { webUrl } from "../../../../insiders/_lib/insiderMail";
+import { webUrl } from "../../../../_lib/webUrl";
 
 /** "Send me a test": the newsletter as saved, to the signed-in staff member. */
 export const POST = defineAdminRoute<never, { id: string }>(
@@ -17,7 +17,7 @@ export const POST = defineAdminRoute<never, { id: string }>(
     }
     const sent = await sendNewsletterTest(params.id, access.email, {
       siteUrl: webUrl(),
-      secret: process.env.INSIDER_LINK_SECRET,
+      secret: process.env.UNSUBSCRIBE_LINK_SECRET,
     });
     if (!sent) {
       return NextResponse.json(

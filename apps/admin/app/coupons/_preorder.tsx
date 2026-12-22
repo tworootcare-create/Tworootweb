@@ -1,13 +1,10 @@
 import {
   formatCurrency,
-  getInsiderDefaultPercent,
-  getInsiderStackMode,
   getPreorderCampaignForAdmin,
   getPreorderOverview,
   getSiteSetting,
   istDateOf,
   listGiftableItems,
-  listInsiderTiers,
   tierState,
   type PreorderCampaignInput,
 } from "@palmpocket/core";
@@ -35,7 +32,7 @@ const STATE_TONE = {
 
 /** Coupons and discounts > Pre-order. */
 export async function PreorderTab({ canManage }: { canManage: boolean }) {
-  const [campaign, products, gifts, site, insiderTerms] = await Promise.all([
+  const [campaign, products, gifts, site] = await Promise.all([
     getPreorderCampaignForAdmin(),
     prisma.product.findMany({
       where: { deletedAt: null, giftOnly: false },
@@ -44,15 +41,6 @@ export async function PreorderTab({ canManage }: { canManage: boolean }) {
     }),
     listGiftableItems(),
     getSiteSetting(),
-    Promise.all([
-      getInsiderDefaultPercent(),
-      getInsiderStackMode(),
-      listInsiderTiers(),
-    ]).then(([percent, mode, tiers]) => ({
-      percent,
-      mode,
-      hasDatedTiers: tiers.length > 0,
-    })),
   ]);
   const overview = campaign ? await getPreorderOverview(campaign.id) : null;
   const initial: PreorderCampaignInput = campaign
@@ -64,14 +52,12 @@ export async function PreorderTab({ canManage }: { canManage: boolean }) {
           ? istDateOf(campaign.expectedShipDate)
           : null,
         productIds: campaign.productIds,
-        insiderGiftVariantId: campaign.insiderGiftVariantId,
         tiers: campaign.tiers.map((t) => ({
           label: t.label,
           days: t.days,
           percent: t.percent,
           giftVariantId: t.giftVariantId,
           giftLabel: t.giftLabel,
-          insidersOnly: t.insidersOnly,
         })),
       }
     : DEFAULT_CAMPAIGN(istDateOf(new Date()));
@@ -82,11 +68,7 @@ export async function PreorderTab({ canManage }: { canManage: boolean }) {
         <h2 className="text-lg font-semibold text-brand-blue">How it works</h2>
         <ol className="list-decimal pl-5 text-sm text-brand-blue/80">
           <li>
-            Only Palm & Pocket Insiders can pre-order. Anyone else who tries
-            sees a pop-up asking them to apply to become an Insider.
-          </li>
-          <li>
-            Insiders fill their bag with pre-order products and pay in full at
+            Customers fill their bag with pre-order products and pay in full at
             checkout, online only. The live tier&apos;s discount and gifts are
             locked in, and the stock is held for them.
           </li>
@@ -100,9 +82,9 @@ export async function PreorderTab({ canManage }: { canManage: boolean }) {
         </ol>
         {site.siteMode !== "PREORDERS" ? (
           <p className="text-sm font-semibold text-brand-blue">
-            The site is in {site.siteMode === "LIVE" ? "live shop" : "waitlist"}{" "}
-            mode, so customers can&apos;t pre-order yet. Switch to pre-order
-            mode in{" "}
+            The site is in{" "}
+            {site.siteMode === "LIVE" ? "live shop" : "coming soon"} mode, so
+            customers can&apos;t pre-order yet. Switch to pre-order mode in{" "}
             <Link href="/settings" className="underline">
               Settings
             </Link>
@@ -178,7 +160,7 @@ export async function PreorderTab({ canManage }: { canManage: boolean }) {
       ) : campaign ? (
         <EmptyState
           title="No pre-orders yet"
-          description="Numbers show up here once Insiders start pre-ordering."
+          description="Numbers show up here once customers start pre-ordering."
         />
       ) : null}
 
@@ -187,7 +169,6 @@ export async function PreorderTab({ canManage }: { canManage: boolean }) {
         initial={initial}
         products={products}
         gifts={gifts}
-        insiderTerms={insiderTerms}
         canManage={canManage}
       />
     </div>

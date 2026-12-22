@@ -94,8 +94,7 @@ function statusOf(
     : { label: "Off", tone: "pending" };
 }
 
-// One WhatsApp section (owner, 2026-12-11): sends from admin to Insiders and
-// customers, their log, the automatic messages and every message sent.
+// One WhatsApp section (owner, 2026-12-11): sends from admin to customers, their log, the automatic messages and every message sent.
 // Each tab shows to staff who can use it.
 const TABS = [
   { id: "send", label: "New message", permission: "waitlist:view" },
@@ -127,9 +126,9 @@ type SearchParams = {
 };
 
 const TAB_HELP: Record<TabId, string> = {
-  send: "Send an approved WhatsApp template to Insiders and customers, one step at a time.",
+  send: "Send an approved WhatsApp template to customers, one step at a time.",
   sent: "Each message sent from New message, and how far it got.",
-  auto: "Messages Palm & Pocket sends on its own (sign-in codes, order updates, Insider welcome). For each one: choose an approved template, send yourself a test, then switch it on.",
+  auto: "Messages Palm & Pocket sends on its own (sign-in codes, order updates). For each one: choose an approved template, send yourself a test, then switch it on.",
   log: "Every WhatsApp message Palm & Pocket sent and how far it got. Numbers are partly hidden.",
 };
 
@@ -330,7 +329,7 @@ async function LogTab({ params }: { params: SearchParams }) {
                 value: info.purpose,
                 label: info.title,
               })),
-              { value: "CAMPAIGN", label: "Sent from Insiders" },
+              { value: "CAMPAIGN", label: "Sent from admin" },
             ]}
           />
           <FilterSelect
@@ -402,7 +401,7 @@ async function LogTab({ params }: { params: SearchParams }) {
                   </AdminTableCell>
                   <AdminTableCell>
                     {row.purpose === "CAMPAIGN"
-                      ? `Insiders send: ${row.templateName ?? "template"}`
+                      ? `Admin send: ${row.templateName ?? "template"}`
                       : whatsAppPurposeTitle(row.purpose)}
                   </AdminTableCell>
                   <AdminTableCell>

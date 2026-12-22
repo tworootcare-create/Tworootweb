@@ -1,8 +1,6 @@
 "use client";
 
 import type { PreorderCampaignInput } from "@palmpocket/core";
-import { insiderExtraText } from "@palmpocket/core/preorder-text";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -24,14 +22,6 @@ export interface GiftOption {
   giftOnly: boolean;
   /** Paise: the item's price, which is what a box or gift is worth. */
   value: number;
-}
-
-/** The Insider discount tab's settings, shown in the journey table. */
-export interface InsiderTerms {
-  percent: number;
-  mode: "ADD" | "BEST";
-  /** Signup-date tiers give some Insiders a different %. */
-  hasDatedTiers: boolean;
 }
 
 const rupees = (paise: number) =>
@@ -82,14 +72,12 @@ export function PreorderCampaignForm({
   initial,
   products,
   gifts,
-  insiderTerms,
   canManage,
 }: {
   campaignId: string | null;
   initial: PreorderCampaignInput;
   products: { id: string; name: string }[];
   gifts: GiftOption[];
-  insiderTerms: InsiderTerms;
   canManage: boolean;
 }) {
   const router = useRouter();
@@ -145,7 +133,7 @@ export function PreorderCampaignForm({
       const ok = await confirm({
         title: "Switch the pre-order on?",
         message:
-          "Insiders can pre-order the chosen products straight away (once the site is in pre-order mode). They pay in full; prices and gifts come from the live tier.",
+          "Customers can pre-order the chosen products straight away (once the site is in pre-order mode). They pay in full; prices and gifts come from the live tier.",
         confirmLabel: "Switch on",
       });
       if (!ok) return;
@@ -199,8 +187,8 @@ export function PreorderCampaignForm({
               The basics
             </h2>
             <p className="text-sm text-brand-blue/70">
-              Only Insiders can pre-order. They pay in full at checkout, and
-              orders ship when the stock is ready.
+              Customers pay in full at checkout, and orders ship when the stock
+              is ready.
             </p>
           </div>
           <label className="flex items-center gap-2 text-sm font-semibold text-brand-blue">
@@ -255,11 +243,8 @@ export function PreorderCampaignForm({
           </h2>
           <p className="text-sm text-brand-blue/70">
             Tiers run one after another. Change a tier&apos;s days to make it
-            longer or shorter; the later tiers move with it. Tick &quot;Insiders
-            only&quot; for Insider week: only Insiders can pre-order, and the
-            tier&apos;s discount is all they get. In the other tiers everyone
-            can pre-order and Insiders get their extra % on top. Orders already
-            paid keep their tier.
+            longer or shorter; the later tiers move with it. Orders already paid
+            keep their tier.
           </p>
         </div>
         {errors.tiers ? (
@@ -272,7 +257,7 @@ export function PreorderCampaignForm({
               "Days",
               "Discount %",
               "Gift (one per order)",
-              "Insiders get",
+              "Customers get",
               "",
             ].map((h, i) => (
               <p
@@ -284,9 +269,6 @@ export function PreorderCampaignForm({
             ))}
             {form.tiers.map((tier, index) => {
               const box = gifts.find((g) => g.id === tier.giftVariantId);
-              const insiderGift = gifts.find(
-                (g) => g.id === form.insiderGiftVariantId,
-              );
               return (
                 <div key={index} className="contents">
                   <div className="flex flex-col gap-1">
@@ -301,17 +283,6 @@ export function PreorderCampaignForm({
                     <span className="text-xs text-brand-blue/60">
                       {windows[index]}
                     </span>
-                    <label className="flex items-center gap-1.5 text-xs">
-                      <input
-                        type="checkbox"
-                        checked={Boolean(tier.insidersOnly)}
-                        disabled={disabled}
-                        onChange={(e) =>
-                          setTier(index, { insidersOnly: e.target.checked })
-                        }
-                      />
-                      Insiders only (Insider week)
-                    </label>
                   </div>
                   <AdminInput
                     aria-label="Days"
@@ -357,22 +328,11 @@ export function PreorderCampaignForm({
                   </div>
                   <div className="flex flex-col gap-0.5 pt-2">
                     <span className="font-medium">
-                      {tier.insidersOnly
-                        ? `${Number(tier.percent) || 0}% in total (no extra Insider %). The public can't pre-order yet.`
-                        : insiderExtraText(
-                            Number(tier.percent) || 0,
-                            insiderTerms.percent,
-                            insiderTerms.mode,
-                          )}
+                      {Number(tier.percent) || 0}% off
                     </span>
                     {box ? (
                       <span className="text-xs text-brand-blue/70">
                         + {tier.giftLabel || "mystery box"}
-                      </span>
-                    ) : null}
-                    {insiderGift ? (
-                      <span className="text-xs text-brand-blue/70">
-                        + Insider gift ({rupees(insiderGift.value)})
                       </span>
                     ) : null}
                   </div>
@@ -423,35 +383,6 @@ export function PreorderCampaignForm({
             Add a tier
           </AdminButton>
         ) : null}
-
-        <div className="grid gap-4 border-t border-brand-blue/10 pt-4 md:grid-cols-2">
-          <div className="flex flex-col gap-1 text-sm">
-            <p className="font-medium">Insider discount</p>
-            <p className="text-brand-blue/70">
-              {insiderTerms.percent}% for Insiders,{" "}
-              {insiderTerms.mode === "ADD"
-                ? "added on top of the tier discount"
-                : "or the tier discount if that's bigger (bigger one wins)"}
-              .
-              {insiderTerms.hasDatedTiers
-                ? " Insiders who signed up in a dated tier get that tier's % instead."
-                : ""}{" "}
-              <Link href="/coupons?tab=insider" className="underline">
-                Change it on the Insider discount tab
-              </Link>
-            </p>
-          </div>
-          <Field
-            label="Insider gift (one per pre-order)"
-            hint="Every Insider gets this on each pre-order, on top of the tier's mystery box."
-          >
-            <GiftSelect
-              value={form.insiderGiftVariantId}
-              options={gifts}
-              onChange={(id) => set("insiderGiftVariantId", id)}
-            />
-          </Field>
-        </div>
 
         <JourneyPreview
           items={gifts.filter((g) => !g.giftOnly)}
@@ -535,8 +466,7 @@ function JourneyPreview({
     price: number;
     tiers: {
       label: string;
-      everyone: PreviewPrice | null;
-      insider: PreviewPrice;
+      price: PreviewPrice;
     }[];
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -544,7 +474,6 @@ function JourneyPreview({
     tiers.map((t) => ({
       label: t.label,
       percent: Number(t.percent) || 0,
-      insidersOnly: Boolean(t.insidersOnly),
     })),
   );
 
@@ -615,8 +544,7 @@ function JourneyPreview({
               <tr className="bg-brand-beige/40 text-left text-[11px] uppercase tracking-wide">
                 <th className={`${cell} font-medium`}>Tier</th>
                 <th className={`${cell} font-medium`}>Normal price</th>
-                <th className={`${cell} font-medium`}>Everyone pays</th>
-                <th className={`${cell} font-medium`}>Insiders pay</th>
+                <th className={`${cell} font-medium`}>Customer pays</th>
                 <th className={`${cell} font-medium`}>Delivery</th>
               </tr>
             </thead>
@@ -625,14 +553,9 @@ function JourneyPreview({
                 <tr key={i} className="border-t border-brand-beige/60">
                   <td className={cell}>{t.label}</td>
                   <td className={cell}>{rupees(preview.price)}</td>
+                  <td className={cell}>{rupees(t.price.total)}</td>
                   <td className={cell}>
-                    {t.everyone ? rupees(t.everyone.total) : "Insiders only"}
-                  </td>
-                  <td className={cell}>{rupees(t.insider.total)}</td>
-                  <td className={cell}>
-                    {t.insider.shippingFee
-                      ? rupees(t.insider.shippingFee)
-                      : "Free"}
+                    {t.price.shippingFee ? rupees(t.price.shippingFee) : "Free"}
                   </td>
                 </tr>
               ))}

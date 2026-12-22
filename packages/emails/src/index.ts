@@ -1,16 +1,11 @@
 export { renderOtpEmail } from "./templates/otpEmail";
 export type { RenderedEmail } from "./templates/otpEmail";
-export { renderWaitlistWelcomeEmail } from "./templates/waitlistWelcomeEmail";
-export type { WaitlistWelcomeInput } from "./templates/waitlistWelcomeEmail";
-export { renderInsiderCodeEmail } from "./templates/insiderCodeEmail";
-export type { InsiderCodeEmailInput } from "./templates/insiderCodeEmail";
 export { renderCustomerWelcomeEmail } from "./templates/customerWelcomeEmail";
 export type { CustomerWelcomeInput } from "./templates/customerWelcomeEmail";
 export {
   ConsoleEmailSender,
   ResendEmailSender,
   createEmailSender,
-  createInsiderEmailSender,
   createNewsletterSender,
   createCampaignSender,
   sendEmailSafely,
@@ -50,10 +45,6 @@ export {
   rupeesText,
 } from "./templates/preorderEmails";
 export type { PreorderEmailInput } from "./templates/preorderEmails";
-export {
-  renderInsiderApplicationEmail,
-  renderInviteRewardEmail,
-} from "./templates/insiderAccessEmails";
 export {
   renderNewsletterEmail,
   sanitizeNewsletterHtml,

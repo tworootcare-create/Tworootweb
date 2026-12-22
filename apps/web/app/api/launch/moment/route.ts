@@ -1,6 +1,6 @@
 import {
   LAUNCH_MOMENTS,
-  checkWaitlistRateLimit,
+  checkLaunchRateLimit,
   getClientIp,
   parseJsonBody,
   saveLaunchMoments,
@@ -20,7 +20,7 @@ export async function POST(request: Request) {
   if (!parsed.ok) return invalidInput();
   // Own bucket, so changing your answer never uses up signups on a shared
   // mobile network.
-  const { allowed } = await checkWaitlistRateLimit(
+  const { allowed } = await checkLaunchRateLimit(
     `moment:${getClientIp(request) ?? "unknown"}`,
   );
   if (!allowed)

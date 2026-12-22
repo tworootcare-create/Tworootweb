@@ -29,7 +29,7 @@ import {
 } from "../_components/ui";
 
 // Customers (owner, 2026-12-11): an account is made the first time someone
-// signs in (to see Insider prices or pre-order), so most accounts haven't
+// signs in (to check out or pre-order), so most accounts haven't
 // bought. "Bought" is the default tab; the rest are on their own tab.
 
 const TABS = [
@@ -119,35 +119,16 @@ export default async function CustomersPage({
     : [];
   const statsOf = new Map(stats.map((s) => [s.customerId, s]));
 
-  // Their Insider or waitlist signup: where they first came from, and the
-  // Insider ID. Matched by email or phone, like the rest of admin.
-  const emails = customers.map((c) => c.email).filter(Boolean) as string[];
+  // Their launch list signup: where they first came from. Matched by phone.
   const phones = customers.map((c) => c.phone).filter(Boolean) as string[];
-  const signups =
-    emails.length || phones.length
-      ? await prisma.waitlistEntry.findMany({
-          where: {
-            OR: [
-              ...(emails.length ? [{ email: { in: emails } }] : []),
-              ...(phones.length ? [{ phone: { in: phones } }] : []),
-            ],
-          },
-          orderBy: { submittedAt: "asc" },
-          select: {
-            email: true,
-            phone: true,
-            utmSource: true,
-            referrerHost: true,
-            insiderCode: true,
-            status: true,
-          },
-        })
-      : [];
-  const signupOf = (c: { email: string | null; phone: string | null }) =>
-    signups.find(
-      (s) =>
-        (c.email && s.email === c.email) || (c.phone && s.phone === c.phone),
-    );
+  const signups = phones.length
+    ? await prisma.launchSignup.findMany({
+        where: { phone: { in: phones } },
+        select: { phone: true, utmSource: true, referrerHost: true },
+      })
+    : [];
+  const signupOf = (c: { phone: string | null }) =>
+    c.phone ? signups.find((s) => s.phone === c.phone) : undefined;
 
   return (
     <main className="flex flex-col gap-6">
@@ -197,14 +178,13 @@ export default async function CustomersPage({
             <AdminTableHeaderCell>Total spent</AdminTableHeaderCell>
             <AdminTableHeaderCell>Last order</AdminTableHeaderCell>
             <AdminTableHeaderCell>First came from</AdminTableHeaderCell>
-            <AdminTableHeaderCell>Insider</AdminTableHeaderCell>
             <AdminTableHeaderCell>Joined</AdminTableHeaderCell>
           </AdminTableHead>
           <tbody>
             {customers.map((customer) => {
               const stat = statsOf.get(customer.id);
               const signup = signupOf(customer);
-              const email = customer.email ?? signup?.email ?? null;
+              const email = customer.email;
               const firstSource =
                 signup?.utmSource ?? signup?.referrerHost ?? null;
               return (
@@ -243,15 +223,6 @@ export default async function CustomersPage({
                   </AdminTableCell>
                   <AdminTableCell>
                     {firstSource ?? (signup ? "Direct" : "-")}
-                  </AdminTableCell>
-                  <AdminTableCell>
-                    {signup?.insiderCode && signup.status === "APPROVED" ? (
-                      <AdminBadge tone="success">
-                        {signup.insiderCode}
-                      </AdminBadge>
-                    ) : (
-                      "-"
-                    )}
                   </AdminTableCell>
                   <AdminTableCell className="whitespace-nowrap">
                     {formatIstDate(customer.createdAt)}

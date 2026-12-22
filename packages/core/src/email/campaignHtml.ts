@@ -49,7 +49,7 @@ export function prepareCampaignHtml(input: {
   const unknown = [...new Set(fields.filter((f) => !KNOWN_FIELDS.has(f)))];
   if (unknown.length) {
     problems.push(
-      `${list(unknown.map((f) => `{{${f}}}`))} can't be filled in. Use only {{first_name}}, {{full_name}}, {{insider_code}} or {{unsubscribe_url}}.`,
+      `${list(unknown.map((f) => `{{${f}}}`))} can't be filled in. Use only {{first_name}}, {{full_name}} or {{unsubscribe_url}}.`,
     );
   }
 
@@ -105,11 +105,6 @@ export function prepareCampaignHtml(input: {
   if (input.kind === "MARKETING" && !fields.includes("unsubscribe_url")) {
     notes.push(
       "There's no {{unsubscribe_url}} link, so we'll add a small unsubscribe line at the bottom.",
-    );
-  }
-  if (fields.includes("insider_code")) {
-    notes.push(
-      "Uses {{insider_code}}, so only people with an Insider code get it.",
     );
   }
 

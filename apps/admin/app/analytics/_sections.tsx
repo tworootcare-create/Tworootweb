@@ -602,7 +602,7 @@ export function LocationsSection({ scope }: { scope: ReportScope }) {
 
 const BLOG_SOURCE_LABELS: Record<string, string> = {
   home: "Homepage row",
-  waitlist: "Waitlist page row",
+  waitlist: "Coming soon page row",
   journal: "Blogs page",
   post_more: "More posts under an article",
 };

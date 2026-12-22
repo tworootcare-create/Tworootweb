@@ -564,7 +564,7 @@ function PeopleStep({
         ))}
       </div>
       <div className="grid gap-3 sm:grid-cols-[1fr_10rem_10rem]">
-        <Field label="Search" hint="Name, email address or Insider code.">
+        <Field label="Search" hint="Name or email address.">
           <AdminInput
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -665,18 +665,10 @@ function PeopleStep({
                   </AdminTableCell>
                   <AdminTableCell>
                     <span className="block">{row.name || "No name yet"}</span>
-                    {row.insiderCode ? (
-                      <span className="text-xs text-brand-blue/60">
-                        {row.insiderCode}
-                      </span>
-                    ) : null}
                   </AdminTableCell>
                   <AdminTableCell>{row.email}</AdminTableCell>
                   <AdminTableCell>
                     <span className="flex flex-wrap gap-1">
-                      {row.insider ? (
-                        <AdminBadge tone="active">Insider</AdminBadge>
-                      ) : null}
                       {row.customer ? (
                         <AdminBadge tone="pending">Customer</AdminBadge>
                       ) : null}
@@ -719,9 +711,8 @@ function PeopleStep({
       ) : null}
       <p className="text-xs text-brand-blue/60">
         &ldquo;Offers OK&rdquo; means they agreed to offers by email and
-        haven&apos;t unsubscribed (Insiders and newsletter subscribers). Offers
-        emails only go to them. Order and membership emails go to Insiders and
-        anyone who bought.
+        haven&apos;t unsubscribed (newsletter subscribers). Offers emails only
+        go to them. Order emails go to anyone who bought.
       </p>
     </div>
   );
@@ -746,10 +737,8 @@ function PlanSummary({
     plan.unsubscribed > 0 && `${people(plan.unsubscribed)} unsubscribed`,
     plan.noPermission > 0 &&
       (kind === "MARKETING"
-        ? `${people(plan.noPermission)} haven't agreed to offers by email (customers who aren't Insiders or subscribers)`
-        : `${people(plan.noPermission)} aren't Insiders and haven't bought`),
-    plan.missingValue > 0 &&
-      `${people(plan.missingValue)} don't have an Insider code, which the email uses`,
+        ? `${people(plan.noPermission)} haven't agreed to offers by email (customers who aren't subscribers)`
+        : `${people(plan.noPermission)} haven't bought`),
   ].filter(Boolean) as string[];
   return (
     <div
@@ -1060,7 +1049,7 @@ export function EmailSender({
     const ok = await confirm({
       title: `Send “${draft.subject}” to ${plural(plan.willGet, "person", "people")}?`,
       message:
-        "Each person gets their own name and code filled in. Once it's sent it can't be taken back.",
+        "Each person gets their own name filled in. Once it's sent it can't be taken back.",
       confirmLabel: "Send now",
     });
     if (!ok) return;

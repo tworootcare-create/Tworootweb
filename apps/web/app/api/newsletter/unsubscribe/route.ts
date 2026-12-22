@@ -1,5 +1,5 @@
 import {
-  checkInsiderLinkRateLimit,
+  checkUnsubscribeRateLimit,
   getClientIp,
   unsubscribeNewsletter,
 } from "@palmpocket/core";
@@ -13,7 +13,7 @@ import { NextResponse } from "next/server";
 export async function POST(request: Request) {
   const token = new URL(request.url).searchParams.get("t") ?? "";
   const ip = getClientIp(request) ?? "unknown";
-  if (!(await checkInsiderLinkRateLimit(ip)).allowed) {
+  if (!(await checkUnsubscribeRateLimit(ip)).allowed) {
     return NextResponse.json(
       { ok: false, reason: "RATE_LIMITED" },
       { status: 429 },
@@ -21,7 +21,7 @@ export async function POST(request: Request) {
   }
   const result = await unsubscribeNewsletter(
     token,
-    process.env.INSIDER_LINK_SECRET,
+    process.env.UNSUBSCRIBE_LINK_SECRET,
   );
   if (result !== "DONE") {
     return NextResponse.json(

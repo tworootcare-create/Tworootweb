@@ -7,7 +7,7 @@ import {
 } from "@palmpocket/database";
 import { writeAuditLog } from "../admin/auditLog";
 import type { AuditActor } from "../admin/types";
-import type { IthinkDeps } from "./cardShipments";
+import type { IthinkDeps } from "./ithinkDeps";
 import {
   isDuplicateRemark,
   readIthinkConfig,
@@ -27,7 +27,7 @@ export const TRACKING_PASTE_MAX = 100;
 
 /**
  * Tracking numbers in pasted text: runs of 10 to 20 digits standing on
- * their own (not part of a reference like CARD-T1764...), so a copied
+ * their own (not part of a reference like ORD-T1764...), so a copied
  * row of the iThink portal (dates, ₹1.00, 0.03 kg) works as well as a list.
  */
 export function trackingNumbersIn(text: string): string[] {
@@ -74,8 +74,6 @@ const OPEN_FOR_MATCH: ShipmentStatus[] = ["SENDING", "FAILED"];
 const SWITCHABLE: ShipmentStatus[] = ["FAILED", "CANCELLED"];
 
 function ownerWhere(s: Shipment): Prisma.ShipmentWhereInput | null {
-  if (s.insiderCardAddressId)
-    return { insiderCardAddressId: s.insiderCardAddressId };
   if (s.orderId) return { orderId: s.orderId };
   return null;
 }
@@ -83,13 +81,12 @@ function ownerWhere(s: Shipment): Prisma.ShipmentWhereInput | null {
 /**
  * Matches pasted tracking numbers to our parcels. Only parcels still
  * "sending" or "not sent" change; anything else is listed with a reason.
- * `scope` limits it to one card or one order (the per-row button).
+ * `scope` limits it to one order (the per-row button).
  */
 export async function matchTrackingNumbers(
   input: {
     text: string;
     kind?: ShipmentKind;
-    insiderCardAddressId?: string;
     orderId?: string;
   },
   actor: AuditActor,
@@ -104,9 +101,6 @@ export async function matchTrackingNumbers(
 
   const scope: Prisma.ShipmentWhereInput = {
     ...(input.kind ? { kind: input.kind } : {}),
-    ...(input.insiderCardAddressId
-      ? { insiderCardAddressId: input.insiderCardAddressId }
-      : {}),
     ...(input.orderId ? { orderId: input.orderId } : {}),
   };
 
@@ -147,11 +141,9 @@ export async function matchTrackingNumbers(
     if (!shipment) {
       left.push({
         awb,
-        reason: input.insiderCardAddressId
-          ? `This tracking number is for ${latest.reference}, not this card.`
-          : input.orderId
-            ? `This tracking number is for ${latest.reference}, not this order.`
-            : `This tracking number is for ${latest.reference}, which isn't one of ours.`,
+        reason: input.orderId
+          ? `This tracking number is for ${latest.reference}, not this order.`
+          : `This tracking number is for ${latest.reference}, which isn't one of ours.`,
       });
       continue;
     }

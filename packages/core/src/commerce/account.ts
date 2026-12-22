@@ -9,9 +9,8 @@ import {
 import { cleanVariantLabel } from "./variantLabel";
 import { leadImageInclude, leadImageUrl } from "./leadImage";
 import { toMinorUnits } from "../catalog/helpers";
-import { INDIAN_STATES } from "../insiders/cardAddress";
+import { INDIAN_STATES } from "../geo/indianStates";
 import { validatePhone } from "../validation/phone";
-import { getInsiderStatus, type InsiderStatus } from "./customerIdentity";
 import type { AddressSnapshot } from "./orders";
 import { getStoreSettings } from "./storeSettings";
 import { getPreorderCampaign } from "../preorders/campaign";
@@ -25,12 +24,6 @@ export interface AccountSummary {
   emailVerified: boolean;
   phone: string | null;
   phoneVerified: boolean;
-  insider: InsiderStatus | null;
-  /**
-   * The email and phone from their Insider or waitlist signup, for the
-   * profile to show when the account hasn't verified them yet.
-   */
-  signup: { email: string; phone: string } | null;
 }
 
 export async function getAccountSummary(
@@ -49,49 +42,20 @@ export async function getAccountSummary(
     },
   });
   if (!customer) return null;
-  // Same rules as getCustomerIdentity, from the row already loaded (one
-  // fewer trip to the database on every page).
-  const identity =
-    customer.status === "ACTIVE"
-      ? {
-          email:
-            customer.emailVerifiedAt && customer.email
-              ? customer.email.toLowerCase()
-              : null,
-          phone:
-            customer.phoneVerifiedAt && customer.phone ? customer.phone : null,
-        }
-      : null;
-  const [signup, insider] = identity
-    ? await Promise.all([findSignupEntry(identity), getInsiderStatus(identity)])
-    : [null, null];
-  // Signing in only saves the email or phone, so an Insider's name lives on
-  // their signup. Copy it across the first time (they can still edit it).
-  let name = customer.name;
-  if (!name && signup?.fullName) {
-    name = signup.fullName.replace(/\s+/g, " ").trim().slice(0, 80) || null;
-    if (name)
-      await prisma.customer.updateMany({
-        where: { id: customer.id, name: null },
-        data: { name },
-      });
-  }
   return {
     id: customer.id,
-    name,
+    name: customer.name,
     email: customer.email,
     emailVerified: Boolean(customer.emailVerifiedAt),
     phone: customer.phone,
     phoneVerified: Boolean(customer.phoneVerifiedAt),
-    insider,
-    signup: signup ? { email: signup.email, phone: signup.phone } : null,
   };
 }
 
 /**
  * The email on their latest order, for checkout when the account has none
- * and no signup matches (for example the email already belongs to another
- * account of theirs, so it couldn't be saved on this one).
+ * (for example the email already belongs to another account of theirs, so
+ * it couldn't be saved on this one).
  */
 export async function lastOrderEmail(
   customerId: string,
@@ -105,18 +69,15 @@ export async function lastOrderEmail(
 }
 
 /**
- * The order email for a shopper: the account's, else their Insider signup's,
- * else the one on their last order (owner, 2026-12-11: phone and PAL
- * sign-ins were asked again). Used by checkout and paying from the bag.
+ * The order email for a shopper: the account's, else the one on their last
+ * order (owner, 2026-12-11: phone sign-ins were asked again). Used by
+ * checkout and paying from the bag.
  */
 export async function checkoutEmailFor(account: {
   id: string;
   email: string | null;
-  signup: { email: string } | null;
 }): Promise<string | null> {
-  return (
-    account.email ?? account.signup?.email ?? (await lastOrderEmail(account.id))
-  );
+  return account.email ?? (await lastOrderEmail(account.id));
 }
 
 /**
@@ -139,26 +100,8 @@ export async function getQuickCheckout(customerId: string): Promise<{
     address: addresses[0] ?? null,
     email: await checkoutEmailFor(account),
     name: account.name,
-    phone: account.phoneVerified
-      ? account.phone
-      : (account.signup?.phone ?? null),
+    phone: account.phoneVerified ? account.phone : null,
   };
-}
-
-/** Their waitlist or Insider signup, matched by a verified email or phone. */
-async function findSignupEntry(identity: {
-  email: string | null;
-  phone: string | null;
-}) {
-  const or: { email?: string; phone?: string }[] = [];
-  if (identity.email) or.push({ email: identity.email });
-  if (identity.phone) or.push({ phone: identity.phone });
-  if (or.length === 0) return null;
-  return prisma.waitlistEntry.findFirst({
-    where: { OR: or },
-    orderBy: { submittedAt: "asc" },
-    select: { fullName: true, email: true, phone: true },
-  });
 }
 
 export async function updateCustomerName(
@@ -472,7 +415,7 @@ export interface OrderDetailItem {
     | "NOT_RETURNABLE"
     | "ALREADY_REQUESTED"
     | null;
-  /** A free line (mystery box, Insider gift, free item), and why. */
+  /** A free line (mystery box, free item), and why. */
   isFree: boolean;
   freeReason: string | null;
 }

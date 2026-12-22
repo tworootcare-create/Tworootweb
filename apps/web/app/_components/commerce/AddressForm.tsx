@@ -48,7 +48,7 @@ export function AddressForm({
 }: {
   states: readonly string[];
   address?: AddressView;
-  /** Values to start a new address with (e.g. the Insider card address). */
+  /** Values to start a new address with (e.g. from an earlier order). */
   prefill?: AddressPrefill | null;
   /** A line above the fields explaining where the values came from. */
   note?: string;

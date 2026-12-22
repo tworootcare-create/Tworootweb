@@ -19,7 +19,7 @@ const MODE_OPTIONS: Array<{
 }> = [
   {
     value: "WAITLIST",
-    label: "Waitlist only",
+    label: "Coming soon page only",
     consequence:
       "Every visitor is sent to the coming-soon page, nothing else on the site is reachable.",
   },
@@ -27,7 +27,7 @@ const MODE_OPTIONS: Array<{
     value: "PREORDERS",
     label: "Pre-orders open",
     consequence:
-      "Only the pre-order campaign's products are shown, and only Insiders can order them (paid in full). Menus hide categories with nothing on pre-order. Every shopping bag is emptied when you switch this on. Needs a pre-order campaign that is switched on and not over yet.",
+      "Only the pre-order campaign's products are shown, and customers pay for them in full. Menus hide categories with nothing on pre-order. Every shopping bag is emptied when you switch this on. Needs a pre-order campaign that is switched on and not over yet.",
   },
   {
     value: "LIVE",
@@ -94,7 +94,6 @@ type LegalKey = (typeof LEGAL_FIELDS)[number]["key"];
 export function SiteSettingForm({
   initialSiteMode,
   initialLaunchAt,
-  initialPublicLaunchAt,
   initialShowCountdown,
   initialAllowInternationalPhone,
   initialShowBlogOnWaitlist,
@@ -111,7 +110,6 @@ export function SiteSettingForm({
   initialSiteMode: SiteMode;
   initialLaunchAt: string;
   /** ISO date, or empty when not set. */
-  initialPublicLaunchAt: string;
   initialShowCountdown: boolean;
   initialAllowInternationalPhone: boolean;
   initialShowBlogOnWaitlist: boolean;
@@ -130,9 +128,6 @@ export function SiteSettingForm({
   const [siteMode, setSiteMode] = useState<SiteMode>(initialSiteMode);
   const [launchAt, setLaunchAt] = useState(
     toDatetimeLocalValue(initialLaunchAt),
-  );
-  const [publicLaunchAt, setPublicLaunchAt] = useState(
-    initialPublicLaunchAt ? toDatetimeLocalValue(initialPublicLaunchAt) : "",
   );
   const [showCountdown, setShowCountdown] = useState(initialShowCountdown);
   const [allowInternationalPhone, setAllowInternationalPhone] = useState(
@@ -157,7 +152,6 @@ export function SiteSettingForm({
   const current = JSON.stringify([
     siteMode,
     launchAt,
-    publicLaunchAt,
     showCountdown,
     allowInternationalPhone,
     showBlogOnWaitlist,
@@ -188,9 +182,6 @@ export function SiteSettingForm({
         body: JSON.stringify({
           siteMode,
           launchAt: new Date(launchAt).toISOString(),
-          publicLaunchAt: publicLaunchAt
-            ? new Date(publicLaunchAt).toISOString()
-            : null,
           showCountdown,
           allowInternationalPhone,
           showBlogOnWaitlist,
@@ -270,9 +261,9 @@ export function SiteSettingForm({
         {siteMode === "WAITLIST" ? (
           <div className="flex flex-col gap-6 rounded-[20px] border border-brand-blue/10 p-4">
             <div className="flex flex-col gap-0.5">
-              <p className="text-sm font-semibold">Waitlist page</p>
+              <p className="text-sm font-semibold">Coming soon page</p>
               <p className="text-xs text-brand-blue/70">
-                Only shown while the site is in waitlist mode.
+                Only shown while the site is in coming soon mode.
               </p>
             </div>
             <div className="flex flex-col gap-1.5">
@@ -282,7 +273,7 @@ export function SiteSettingForm({
                   checked={showCountdown}
                   onChange={(event) => setShowCountdown(event.target.checked)}
                 />
-                Show the countdown clock on the waitlist page
+                Show the countdown clock on the coming soon page
               </label>
               <p className="text-xs text-brand-blue/70">
                 Turn this off to show a &quot;Coming soon&quot; message with a
@@ -292,7 +283,7 @@ export function SiteSettingForm({
 
             <div className="flex flex-col gap-1.5">
               <label htmlFor="launchAt" className="text-sm font-medium">
-                Insider pre-orders open
+                Pre-orders open
               </label>
               <AdminInput
                 id="launchAt"
@@ -302,26 +293,8 @@ export function SiteSettingForm({
                 className="w-full max-w-xs"
               />
               <p className="text-xs text-brand-blue/70">
-                The waitlist page counts down to this date and time (your own
-                timezone) and shows it as &quot;Pre-orders go live on 10th Dec,
-                for Insiders only.&quot;
-              </p>
-            </div>
-
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="publicLaunchAt" className="text-sm font-medium">
-                Everyone else gets in
-              </label>
-              <AdminInput
-                id="publicLaunchAt"
-                type="datetime-local"
-                value={publicLaunchAt}
-                onChange={(event) => setPublicLaunchAt(event.target.value)}
-                className="w-full max-w-xs"
-              />
-              <p className="text-xs text-brand-blue/70">
-                Shown under it on the waitlist page as &quot;Everyone else gets
-                in on 16th Dec.&quot; Leave empty to hide that line.
+                The coming soon page counts down to this date and time (your own
+                timezone).
               </p>
             </div>
 
@@ -334,12 +307,12 @@ export function SiteSettingForm({
                     setShowBlogOnWaitlist(event.target.checked)
                   }
                 />
-                Show blog posts on the waitlist page
+                Show blog posts on the coming soon page
               </label>
               <p className="text-xs text-brand-blue/70">
                 Adds a &quot;From the playbook&quot; row with your 3 latest
                 published posts above the footer, and lets visitors open the
-                Blogs page while the site is still in waitlist mode. Nothing
+                Blogs page while the site is still in coming soon mode. Nothing
                 shows until at least one post is published.
               </p>
             </div>
@@ -354,7 +327,8 @@ export function SiteSettingForm({
               setAllowInternationalPhone(event.target.checked)
             }
           />
-          Accept phone numbers from outside India (sign-in and Insider signups)
+          Accept phone numbers from outside India (sign-in and launch list
+          signups)
         </label>
       </div>
 

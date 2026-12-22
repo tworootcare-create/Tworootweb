@@ -118,14 +118,13 @@ describe.skipIf(!process.env.DATABASE_URL)(
       const { POST } = await import("./publish/route");
       const saved = await PUT(
         request("", "PUT", adminCookie, {
-          text: { "nav.insiders": "club" },
+          text: { "nav.ourStory": "story" },
           layouts: {
             nav: [
-              { id: "insiders" },
+              { id: "ourStory" },
               { id: "shopAll" },
               { id: "pickleball" },
               { id: "pilates" },
-              { id: "ourStory" },
             ],
           },
         }),
@@ -133,17 +132,17 @@ describe.skipIf(!process.env.DATABASE_URL)(
       expect(saved.status).toBe(200);
       expect(revalidate).not.toHaveBeenCalled();
       const row = await prisma.siteText.findUniqueOrThrow({
-        where: { key: "nav.insiders" },
+        where: { key: "nav.ourStory" },
       });
-      expect(row).toMatchObject({ value: null, draft: "club" });
+      expect(row).toMatchObject({ value: null, draft: "story" });
 
       const published = await POST(request("/publish", "POST", adminCookie));
       expect(await published.json()).toEqual({ ok: true, changed: 2 });
       expect(revalidate).toHaveBeenCalledTimes(1);
       const live = await prisma.siteText.findUniqueOrThrow({
-        where: { key: "nav.insiders" },
+        where: { key: "nav.ourStory" },
       });
-      expect(live).toMatchObject({ value: "club", draft: null });
+      expect(live).toMatchObject({ value: "story", draft: null });
     });
 
     it("hands out a preview link for the storefront page only", async () => {

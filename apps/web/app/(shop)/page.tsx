@@ -27,7 +27,6 @@ import { MarqueeBar } from "@/_components/MarqueeBar";
 import { ValueProps } from "@/_components/ValueProps";
 import { InstagramGrid } from "@/_components/InstagramGrid";
 import { ReviewWall } from "@/_components/ReviewWall";
-import { JoinMovementSection } from "@/_components/JoinMovementSection";
 import { ScrollCarousel } from "@/_components/ScrollCarousel";
 import { ScrollReveal } from "@/_components/ScrollReveal";
 import { YouTubeVideo } from "@/_components/YouTubeVideo";
@@ -772,16 +771,6 @@ export default async function HomePage() {
         desktopVideoUrl={youtubeEmbedFromLink(settings.homeVideoDesktopUrl)}
         mobileVideoUrl={youtubeEmbedFromLink(settings.homeVideoMobileUrl)}
         text={text}
-      />
-      <JoinMovementSection
-        title={text["home.join.title"]}
-        body={[
-          text["home.join.body1"],
-          text["home.join.body2"],
-          text["home.join.body3"],
-        ]}
-        buttonLabel={text["home.join.button"]}
-        mobileButtonLabel={text["home.join.buttonPhone"]}
       />
       <JournalSection articles={articles} text={text} />
       <InstagramGrid

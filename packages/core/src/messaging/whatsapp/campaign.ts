@@ -7,10 +7,6 @@ import {
 import { prisma, type Prisma, type WhatsAppStatus } from "@palmpocket/database";
 import { writeAuditLog } from "../../admin/auditLog";
 import type { AuditActor } from "../../admin/types";
-import {
-  createInsiderLinkToken,
-  insiderAddressUrl,
-} from "../../insiders/insiderLink";
 import { readGupshupConfig, type GupshupConfig } from "./gupshupClient";
 import type { GupshupTemplateSummary } from "./gupshupTemplates";
 import {
@@ -39,38 +35,32 @@ export * from "./campaignFill";
 
 /**
  * Staff sends from admin WhatsApp: any approved Gupshup template, each blank
- * filled from the person (name, Insider code, address link) or with fixed
- * text, to Insiders and customers (contacts.ts). The page sends in small
+ * filled from the person (name, latest order) or with fixed text, to
+ * customers (contacts.ts). The page sends in small
  * batches so staff see progress and can stop. People who replied STOP, and
  * anyone who hasn't agreed to that kind of message, are always skipped.
  */
 
 export interface CampaignMember {
-  /** The Insider's id, for address links. Null for customers. */
-  id: string | null;
   fullName: string;
-  insiderCode: string | null;
   /** Their latest paid order, for order values. */
   order?: ContactOrder | null;
 }
 
 export function contactAsMember(contact: WhatsAppContact): CampaignMember {
   return {
-    id: contact.insider?.id ?? null,
     fullName: contact.name,
-    insiderCode: contact.insider?.code ?? null,
     order: contact.customer?.latestOrder ?? null,
   };
 }
 
 export interface FillContext {
   siteUrl: string;
-  secret: string | undefined;
 }
 
 /**
  * The params for one member, in Gupshup order. Null when a value is missing
- * (no Insider code yet, or the link secret isn't set).
+ * (no name, or no order for an order value).
  */
 export function campaignParams(
   fill: CampaignFillSlot[],
@@ -87,19 +77,6 @@ export function campaignParams(
           break;
         case "fullName":
           value = cleanFillText(member.fullName) || null;
-          break;
-        case "insiderCode":
-          value = member.insiderCode;
-          break;
-        case "addressLink":
-          value = member.id
-            ? insiderAddressUrl(member.id, context.siteUrl, context.secret)
-            : null;
-          break;
-        case "addressToken":
-          value = member.id
-            ? createInsiderLinkToken("address", member.id, context.secret)
-            : null;
           break;
         case "orderNumber":
           value = member.order?.number ?? null;
@@ -139,7 +116,7 @@ export interface CampaignPlan {
   optedOut: number;
   /** Haven't agreed to this kind of message (see contacts.ts). */
   noPermission: number;
-  /** A blank needs something they don't have (an Insider code, a name). */
+  /** A blank needs something they don't have (a name, an order). */
   missingValue: number;
   /** Already got this template (sent, delivered or read). */
   alreadyGot: number;
@@ -157,7 +134,7 @@ const UNDELIVERABLE_DAYS = 90;
 
 /**
  * Numbers that failed as "not on WhatsApp" in the last 90 days and haven't
- * received anything since. Insiders sends leave them out, so they don't fail
+ * received anything since. Sends from admin leave them out, so they don't fail
  * again and drag the numbers down.
  */
 export async function undeliverablePhones(
@@ -298,7 +275,7 @@ export async function createCampaign(
     await writeAuditLog(
       {
         staffUserId: actor.staffUserId,
-        action: "insider.whatsapp.campaign",
+        action: "whatsapp.campaign",
         entityType: "WhatsAppCampaign",
         entityId: campaign.id,
         afterState: {
@@ -395,7 +372,6 @@ export async function sendCampaignBatch(
           templateName: campaign.templateName,
           params,
           imageUrl: campaign.headerImageUrl,
-          waitlistEntryId: contact.insider?.id,
           customerId: contact.customer?.id,
           campaignId: campaign.id,
         },
@@ -583,38 +559,29 @@ export async function getCampaign(id: string): Promise<CampaignDetail | null> {
   };
 }
 
-/** WhatsApps that belong to Insiders: sends from admin plus the automatic ones. */
-export const INSIDER_WHATSAPP_PURPOSES = [
-  "CAMPAIGN",
-  "WAITLIST_JOINED",
-  "INSIDER_CODE",
-] as const;
-export type InsiderWhatsAppPurpose = (typeof INSIDER_WHATSAPP_PURPOSES)[number];
-
-export interface InsiderWhatsAppStats {
+export interface CampaignWhatsAppStats {
   all: CampaignCounts;
-  byPurpose: Record<InsiderWhatsAppPurpose, CampaignCounts>;
   /** Real failures only (not Meta's holds), most common first. */
   topFailures: FailureGroup[];
 }
 
 /**
- * Totals for Insider WhatsApps sent since `since`, or in the last `days` days.
- * All time when neither is given.
+ * Totals for WhatsApps sent from admin since `since`, or in the last `days`
+ * days. All time when neither is given.
  */
-export async function getInsiderWhatsAppStats(
+export async function getCampaignWhatsAppStats(
   input: { since?: Date; days?: number } = {},
-): Promise<InsiderWhatsAppStats> {
+): Promise<CampaignWhatsAppStats> {
   const since =
     input.since ??
     (input.days ? new Date(Date.now() - input.days * 86_400_000) : undefined);
   const where: Prisma.WhatsAppMessageWhereInput = {
-    purpose: { in: [...INSIDER_WHATSAPP_PURPOSES] },
+    purpose: "CAMPAIGN",
     ...(since ? { createdAt: { gte: since } } : {}),
   };
   const [grouped, failures] = await Promise.all([
     prisma.whatsAppMessage.groupBy({
-      by: ["purpose", "status", "failureCode"],
+      by: ["status", "failureCode"],
       where,
       _count: { _all: true },
     }),
@@ -625,24 +592,8 @@ export async function getInsiderWhatsAppStats(
     }),
   ]);
   const all = emptyCounts();
-  const byPurpose = {
-    CAMPAIGN: emptyCounts(),
-    WAITLIST_JOINED: emptyCounts(),
-    INSIDER_CODE: emptyCounts(),
-  };
   for (const g of grouped) {
-    const n = g._count._all;
-    addToCounts(all, g.status, g.failureCode, n);
-    addToCounts(
-      byPurpose[g.purpose as InsiderWhatsAppPurpose],
-      g.status,
-      g.failureCode,
-      n,
-    );
+    addToCounts(all, g.status, g.failureCode, g._count._all);
   }
-  return {
-    all,
-    byPurpose,
-    topFailures: groupFailures(failures).slice(0, 3),
-  };
+  return { all, topFailures: groupFailures(failures).slice(0, 3) };
 }

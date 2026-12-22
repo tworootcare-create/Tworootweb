@@ -11,7 +11,7 @@ import { prisma, type Prisma } from "@palmpocket/database";
 import { mapVariant } from "../catalog/mapProduct";
 import type { ProductVariantDTO } from "../catalog/types";
 import { toMinorUnits } from "../catalog/helpers";
-import { normalizeCode, isInsiderCodeFormat } from "../insiders/insiderCode";
+import { normalizeCode } from "./couponCode";
 import {
   priceCart,
   type PricingLine,
@@ -19,20 +19,11 @@ import {
   type RejectedCoupon,
 } from "../pricing/engine";
 import { resolveCoupons, type CodeProblem } from "./couponEligibility";
-import {
-  getCustomerIdentity,
-  getInsiderStatus,
-  type CustomerIdentity,
-  type InsiderStatus,
-} from "./customerIdentity";
+import { getCustomerIdentity, type CustomerIdentity } from "./customerIdentity";
 import { getStoreSettings, type StoreSettings } from "./storeSettings";
 import { getStorefront, type Storefront } from "../preorders/storefront";
-import { lapPricingFor, liveTier } from "../preorders/campaign";
+import { liveTier } from "../preorders/campaign";
 import { preorderGiftsFor, type PreorderGift } from "../preorders/quote";
-import {
-  getInsiderStackMode,
-  type InsiderStackMode,
-} from "../insiders/insiderTiers";
 
 /** Who the cart belongs to: a signed-in customer, or a guest cookie. */
 export interface CartOwner {
@@ -88,8 +79,7 @@ function sellable(variant: CartItemRow["productVariant"]): boolean {
 /**
  * The bag is shut: pre-order mode with no lap running (before the campaign
  * starts, or after it ends). While a lap runs, the bag takes campaign
- * products only, paid in full at checkout. Insider week laps are for
- * Insiders only (owner, 2026-12-10); public laps are open to everyone.
+ * products only, paid in full at checkout.
  */
 export async function shopIsPreorderOnly(): Promise<boolean> {
   const storefront = await getStorefront();
@@ -286,17 +276,6 @@ async function setCartQuantityOnce(
   return { ok: true, quantity: allowed, limited: allowed < quantity };
 }
 
-export async function setApplyInsider(
-  owner: CartOwner,
-  on: boolean,
-): Promise<void> {
-  const cart = await findOrCreateCart(owner);
-  await prisma.cart.update({
-    where: { id: cart.id },
-    data: { applyInsider: on },
-  });
-}
-
 export async function removeCartCode(
   owner: CartOwner,
   code: string,
@@ -389,7 +368,6 @@ export interface CartLineView {
 export interface CodeView {
   code: string;
   applied: boolean;
-  isInsiderCode: boolean;
   problem: CodeProblem | RejectedCoupon["reason"] | null;
   short?: number;
   blockedBy?: string;
@@ -402,18 +380,6 @@ export interface CartView {
   pricing: PricingResult;
   freeShippingThreshold: number;
   codes: CodeView[];
-  insider: {
-    code: string;
-    percent: number;
-    switchedOn: boolean;
-    applied: boolean;
-    blockedBy: string | null;
-    /**
-     * Insider week: the lap's price is the Insider's whole discount, so the
-     * usual Insider % isn't added. The lap's name and percent, else null.
-     */
-    lap: { label: string; percent: number } | null;
-  } | null;
   signedIn: boolean;
   /** Nothing in the cart stops checkout. */
   canCheckout: boolean;
@@ -422,11 +388,6 @@ export interface CartView {
    * added or checked out until a lap opens or the shop goes live.
    */
   preorderOnly: boolean;
-  /**
-   * Pre-orders are open but this shopper isn't a signed-in Insider: show the
-   * "join the Insiders" pop-up, checkout stays shut.
-   */
-  insidersOnly: boolean;
   /** A lap is running: this bag is a pre-order. */
   preorder: CartPreorder | null;
   /** The payment the view was priced for (null: not chosen yet). */
@@ -455,21 +416,17 @@ export interface CartPreorder {
 
 export interface CartContext {
   identity: CustomerIdentity | null;
-  insider: InsiderStatus | null;
   settings: StoreSettings;
-  insiderMode: InsiderStackMode;
 }
 
 export async function loadCartContext(owner: CartOwner): Promise<CartContext> {
-  const [identity, settings, insiderMode] = await Promise.all([
+  const [identity, settings] = await Promise.all([
     owner.customerId
       ? getCustomerIdentity(owner.customerId)
       : Promise.resolve(null),
     getStoreSettings(),
-    getInsiderStackMode(),
   ]);
-  const insider = identity ? await getInsiderStatus(identity) : null;
-  return { identity, insider, settings, insiderMode };
+  return { identity, settings };
 }
 
 /**
@@ -560,26 +517,11 @@ export async function getCartView(
   const resolved = await resolveCoupons({
     codes: cart?.couponCodes ?? [],
     identity: context.identity,
-    insider: context.insider,
   });
-  const lap = lapPricingFor(tier, Boolean(context.insider));
-  const insiderWanted =
-    Boolean(context.insider) && (cart?.applyInsider ?? true);
-  // In Insider week the lap percent is the Insider's whole discount.
-  const insiderOn = insiderWanted && lap.insiderExtra;
-  const insiderLap =
-    context.insider && tier && lap.lapApplies && !lap.insiderExtra
-      ? { label: tier.label, percent: tier.percent }
-      : null;
   const pricing = priceCart({
     lines: pricingLines,
-    insider:
-      insiderOn && context.insider
-        ? { percent: context.insider.percent }
-        : null,
-    insiderMode: context.insiderMode,
     orderKind: tier ? "PREORDER" : "STANDARD",
-    ...(tier && lap.lapApplies
+    ...(tier
       ? {
           preorder: {
             percent: tier.percent,
@@ -614,16 +556,7 @@ export async function getCartView(
       return {
         code: check.code,
         applied: false,
-        isInsiderCode: Boolean(check.isInsiderCode),
         problem: check.problem,
-      };
-    }
-    if (check.isInsiderCode) {
-      return {
-        code: check.code,
-        applied: pricing.insiderApplied || Boolean(insiderLap),
-        isInsiderCode: true,
-        problem: null,
       };
     }
     const coupon = resolved.coupons.find((c) => c.code === check.code);
@@ -631,30 +564,23 @@ export async function getCartView(
     return {
       code: check.code,
       applied: coupon ? appliedIds.has(coupon.id) : false,
-      isInsiderCode: false,
       problem: rejection?.reason ?? null,
       short: rejection?.short,
       blockedBy: rejection?.blockedBy,
     };
   });
 
-  // Insider week (or no lap running): only Insiders can check out. In a
-  // public lap everyone can.
-  const insidersOnly =
-    storefront.preorderMode && !context.insider && (!tier || tier.insidersOnly);
   let preorder: CartPreorder | null = null;
   if (campaign && tier) {
     const itemCount = priceable.reduce((sum, line) => sum + line.quantity, 0);
     preorder = {
       campaignId: campaign.id,
       tierLabel: tier.label,
-      percent: lap.lapApplies ? tier.percent : 0,
+      percent: tier.percent,
       productTotal: pricing.subtotal,
       gifts: await preorderGiftsFor({
-        campaign,
         tier,
         itemCount,
-        insider: insiderWanted,
         freeItems: pricing.freeItems,
       }),
       closesAt: campaign.endsAt.toISOString(),
@@ -673,24 +599,12 @@ export async function getCartView(
     pricing,
     freeShippingThreshold: context.settings.freeShippingThreshold,
     codes,
-    insider: context.insider
-      ? {
-          code: context.insider.code,
-          percent: context.insider.percent,
-          switchedOn: insiderWanted,
-          applied: pricing.insiderApplied,
-          blockedBy: pricing.insiderBlockedBy,
-          lap: insiderLap,
-        }
-      : null,
     signedIn: Boolean(context.identity),
     canCheckout:
       !preorderOnly &&
-      !insidersOnly &&
       priceable.length > 0 &&
       lines.every((line) => line.issue === null),
     preorderOnly,
-    insidersOnly,
     preorder,
     paymentMethod: choice,
     ...paymentSplit(choice, pricing.total, context.settings.partCodAdvance),
@@ -723,9 +637,8 @@ export type ApplyCodeResult =
     };
 
 /**
- * Adds a code to the cart if it's usable right now. An Insider code switches
- * the Insider discount on instead of being stored. A code that can't be used
- * is not kept, and the answer says why.
+ * Adds a code to the cart if it's usable right now. A code that can't be
+ * used is not kept, and the answer says why.
  */
 export async function applyCartCode(
   owner: CartOwner,
@@ -734,27 +647,6 @@ export async function applyCartCode(
   const code = normalizeCode(rawCode);
   const cart = await findOrCreateCart(owner);
   const context = await loadCartContext(owner);
-
-  if (isInsiderCodeFormat(code)) {
-    const check = await resolveCoupons({
-      codes: [code],
-      identity: context.identity,
-      insider: context.insider,
-    });
-    const first = check.checks[0];
-    if (first?.problem) {
-      return {
-        ok: false,
-        problem: first.problem,
-        view: await getCartView(owner, { context }),
-      };
-    }
-    await prisma.cart.update({
-      where: { id: cart.id },
-      data: { applyInsider: true },
-    });
-    return { ok: true, view: await getCartView(owner, { context }) };
-  }
 
   const codes = Array.from(new Set([...cart.couponCodes, code]));
   await prisma.cart.update({

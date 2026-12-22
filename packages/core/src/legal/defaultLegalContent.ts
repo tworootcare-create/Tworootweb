@@ -99,7 +99,7 @@ const TERMS: DefaultLegalPage = {
     },
     {
       heading: "Pre-orders",
-      body: "- The first pre-order lap (Insider week) is open to Palm & Pocket Insiders only; the laps after it are open to everyone, and Insiders get their extra discount on top. A pre-order is paid in full when you order (or, when offered at checkout, by cash on delivery or part payment), and the price, discount and any gifts are shown in your bag and at checkout before you pay.\n- The pre-order discount and gifts live when you pay are locked in for that order.\n- We ship your pre-order as soon as it is ready. The expected date shown is an estimate.\n- You can cancel a pre-order any time before it ships, from My Account or by writing to us at info@palmandpocket.com. We refund the amount you paid online to your original payment method.",
+      body: "- A pre-order is paid in full when you order (or, when offered at checkout, by cash on delivery or part payment), and the price, discount and any gifts are shown in your bag and at checkout before you pay.\n- The pre-order discount and gifts live when you pay are locked in for that order.\n- We ship your pre-order as soon as it is ready. The expected date shown is an estimate.\n- You can cancel a pre-order any time before it ships, from My Account or by writing to us at info@palmandpocket.com. We refund the amount you paid online to your original payment method.",
     },
     {
       heading: "Shipping and delivery",
@@ -112,10 +112,6 @@ const TERMS: DefaultLegalPage = {
     {
       heading: "Coupons and offers",
       body: "Coupons and offers have their own conditions, such as an expiry date or minimum order value. Each coupon can be used only as described, cannot be exchanged for cash, and we may withdraw an offer at any time.",
-    },
-    {
-      heading: "Insider codes",
-      body: "If you joined the Insiders list, you get a personal Insider code. It is yours alone: it only works when you are signed in with the email or phone number you joined with, and it cannot be shared, sold or exchanged for cash. The code does not expire, but the discount it gives may change over time, and some offers may not combine with it. We may withdraw a code if it is misused.",
     },
     {
       heading: "Reviews",

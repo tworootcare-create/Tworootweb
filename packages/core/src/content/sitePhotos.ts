@@ -7,19 +7,13 @@ import type { AuditActor } from "../admin/types";
  * Site photos, owner 2026-12-10). The original file stays in the code as the
  * fallback, so a spot with nothing uploaded (or a removed upload) still
  * shows a photo. Hand-drawn artwork (arrows, underlines, stamps, highlights,
- * the footer and waitlist card art) is not here on purpose: it is placed to
+ * the footer art) is not here on purpose: it is placed to
  * fit words in the Figma layout.
  */
 export interface SitePhotoSlot {
   key: string;
   /** Admin tab. */
-  page:
-    | "Homepage"
-    | "Shop all"
-    | "Our story"
-    | "Contact"
-    | "Insiders"
-    | "Pre-orders";
+  page: "Homepage" | "Shop all" | "Our story" | "Contact" | "Pre-orders";
   label: string;
   /** Where it shows, in plain words. */
   where: string;
@@ -158,17 +152,6 @@ export const SITE_PHOTO_SLOTS = [
     hasMobile: true,
   },
   {
-    key: "shared.plank",
-    page: "Insiders",
-    label: "Plank photo",
-    where: "Insiders and waitlist pages beside the signup form",
-    size: "Portrait or square. At least 1400 × 1400.",
-    defaultSrc: "/images/waitlist/photo/photo.jpg",
-    defaultAlt: "Two people holding a plank on Palm & Pocket yoga mats",
-    defaultFocus: "CENTER",
-    hasMobile: false,
-  },
-  {
     key: "contact.photo",
     page: "Contact",
     label: "Contact photo",
@@ -198,7 +181,6 @@ export const SITE_PHOTO_PAGES = [
   "Homepage",
   "Shop all",
   "Contact",
-  "Insiders",
   "Pre-orders",
 ] as const;
 

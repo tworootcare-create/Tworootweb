@@ -35,7 +35,6 @@ export interface SessionInfo {
   name?: string | null;
   email?: string | null;
   phone?: string | null;
-  insider?: { code: string; percent: number } | null;
 }
 
 interface CartState {
@@ -65,14 +64,13 @@ interface CartState {
   setQuantity: (variantId: string, quantity: number) => Promise<void>;
   applyCode: (code: string) => Promise<{ ok: boolean; message?: string }>;
   removeCode: (code: string) => Promise<void>;
-  setInsider: (on: boolean) => Promise<void>;
   clearNotice: () => void;
 }
 
 const CartContext = createContext<CartState | null>(null);
 
-// Pages that never show the bag (waitlist mode pages, private links).
-const QUIET_PREFIXES = ["/ontheway", "/insider"];
+// Pages that never show the bag (the coming soon page).
+const QUIET_PREFIXES = ["/ontheway"];
 
 // Whether the shopper is signed in, for the speed report.
 let signedInNow = false;
@@ -126,7 +124,6 @@ export function CartProvider({ children }: { children: ReactNode }) {
   );
   const latestQuantityCall = useRef(0);
   const [notice, setNotice] = useState<CartState["notice"]>(null);
-  // Pre-orders are for Insiders: shown instead of the bag when they're not.
   const quiet = QUIET_PREFIXES.some((prefix) => pathname.startsWith(prefix));
 
   const take = useCallback(
@@ -393,19 +390,6 @@ export function CartProvider({ children }: { children: ReactNode }) {
     [take],
   );
 
-  const setInsider = useCallback(
-    async (on: boolean) => {
-      setBusy(true);
-      const data = await call<{ cart: CartView }>("/api/cart/insider", {
-        method: "PATCH",
-        body: JSON.stringify({ on }),
-      });
-      setBusy(false);
-      if (data?.ok) take(data.cart);
-    },
-    [take],
-  );
-
   const value = useMemo<CartState>(
     () => ({
       cart,
@@ -424,7 +408,6 @@ export function CartProvider({ children }: { children: ReactNode }) {
       setQuantity,
       applyCode,
       removeCode,
-      setInsider,
       clearNotice: () => setNotice(null),
     }),
     [
@@ -443,7 +426,6 @@ export function CartProvider({ children }: { children: ReactNode }) {
       setQuantity,
       applyCode,
       removeCode,
-      setInsider,
     ],
   );
 
@@ -469,7 +451,6 @@ const INERT: CartState = {
   setQuantity: async () => {},
   applyCode: async () => ({ ok: false }),
   removeCode: async () => {},
-  setInsider: async () => {},
   clearNotice: () => {},
 };
 

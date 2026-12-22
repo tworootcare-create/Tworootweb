@@ -118,8 +118,6 @@ export interface AnalyticsEvents {
   preorder_popup_shown: { tier: string };
   preorder_banner_clicked: { tier: string };
   preorder_placed: { tier: string; total: number };
-  /** The Insider box in the bag or at checkout was used. */
-  insider_box_opened: { signed_in: boolean };
 
   // Blog events.
   blog_card_clicked: {

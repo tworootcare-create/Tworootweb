@@ -22,12 +22,6 @@ export const IMAGE_PRESETS = {
     quality: 0.85,
     accepts: WEB_TYPES,
   },
-  insiderUpdate: {
-    maxEdge: 2000,
-    type: "image/webp",
-    quality: 0.85,
-    accepts: WEB_TYPES,
-  },
   // Emails: JPEG, PNG or GIF (Outlook can't show WebP). 1600px covers a
   // 600px email on sharp screens; small PNGs and GIFs are kept as they are.
   email: {

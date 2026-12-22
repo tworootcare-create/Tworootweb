@@ -1,7 +1,6 @@
 import { Prisma, prisma } from "@palmpocket/database";
 import {
   createCampaignSender,
-  mergeFieldsIn,
   renderCampaignEmail,
   type BatchEmailSender,
   type EmailSender,
@@ -10,9 +9,9 @@ import {
 import { writeAuditLog } from "../admin/auditLog";
 import type { AuditActor } from "../admin/types";
 import {
-  createInsiderLinkToken,
-  verifyInsiderLinkToken,
-} from "../insiders/insiderLink";
+  createUnsubscribeToken,
+  verifyUnsubscribeToken,
+} from "../links/unsubscribeLink";
 import { firstNameOf } from "../messaging/whatsapp/purposes";
 import {
   EMAIL_MAX_RECIPIENTS,
@@ -33,7 +32,7 @@ import {
 
 /**
  * Admin Email (owner, 2026-12-14): staff upload a finished HTML email and
- * send it to Insiders, customers and subscribers. The page sends in batches
+ * send it to customers and subscribers. The page sends in batches
  * of 50 (one Resend request each) so staff see progress and can stop. A
  * delivery row per address is claimed first, so nobody gets the same email
  * twice, and every person is checked again at send time.
@@ -41,7 +40,7 @@ import {
 
 export interface EmailSendContext {
   siteUrl: string;
-  /** INSIDER_LINK_SECRET, signs the unsubscribe links. */
+  /** UNSUBSCRIBE_LINK_SECRET, signs the unsubscribe links. */
   secret: string | undefined;
   sender?: EmailSender & BatchEmailSender;
 }
@@ -52,7 +51,7 @@ function encodeKey(email: string): string {
   return Buffer.from(normalizeEmail(email), "utf8").toString("base64url");
 }
 
-/** The reader's own unsubscribe links. Throws without INSIDER_LINK_SECRET. */
+/** The reader's own unsubscribe links. Throws without UNSUBSCRIBE_LINK_SECRET. */
 export function emailUnsubscribeLinks(
   email: string,
   siteUrl: string,
@@ -60,7 +59,7 @@ export function emailUnsubscribeLinks(
 ): { unsubscribeUrl: string; oneClickUnsubscribeUrl: string } {
   const base = siteUrl.replace(/\/$/, "");
   const token = encodeURIComponent(
-    createInsiderLinkToken("email", encodeKey(email), secret),
+    createUnsubscribeToken("email", encodeKey(email), secret),
   );
   return {
     unsubscribeUrl: `${base}/email/unsubscribe?t=${token}`,
@@ -70,19 +69,19 @@ export function emailUnsubscribeLinks(
 
 /**
  * One-click or page unsubscribe from an admin Email link. Stops offers to
- * that address everywhere: the Email list, Insider emails and the
- * newsletter. Order and membership emails still go.
+ * that address everywhere: the Email list and the newsletter. Order
+ * emails still go.
  */
 export async function unsubscribeEmailAddress(
   token: string,
   secret: string | undefined,
 ): Promise<"DONE" | "INVALID"> {
-  const result = verifyInsiderLinkToken("email", token, secret);
+  const result = verifyUnsubscribeToken("email", token, secret);
   if (!result.ok) return "INVALID";
   let email: string;
   try {
     email = normalizeEmail(
-      Buffer.from(result.entryId, "base64url").toString("utf8"),
+      Buffer.from(result.id, "base64url").toString("utf8"),
     );
   } catch {
     return "INVALID";
@@ -97,10 +96,6 @@ export async function unsubscribeEmailAddress(
       await tx.emailSuppression.create({ data: { email, source: "link" } });
     }
     const match = { email: { equals: email, mode: "insensitive" as const } };
-    await tx.waitlistEntry.updateMany({
-      where: { ...match, unsubscribedAt: null },
-      data: { unsubscribedAt: now },
-    });
     await tx.newsletterSubscriber.updateMany({
       where: { ...match, unsubscribedAt: null },
       data: { unsubscribedAt: now },
@@ -111,20 +106,12 @@ export async function unsubscribeEmailAddress(
 
 // ---------- Who it goes to ----------
 
-/** Each person's values, or null when the email needs one they don't have. */
-export function emailValuesFor(
-  contact: EmailContact,
-  fields: string[],
-): Record<string, string> | null {
-  const values: Record<string, string> = {
+/** Each person's values for the blanks. */
+export function emailValuesFor(contact: EmailContact): Record<string, string> {
+  return {
     first_name: firstNameOf(contact.name),
     full_name: contact.name.trim() || "there",
   };
-  if (fields.includes("insider_code")) {
-    if (!contact.insider?.code) return null;
-    values.insider_code = contact.insider.code;
-  }
-  return values;
 }
 
 export interface EmailPlan extends EmailPlanCounts {
@@ -136,32 +123,21 @@ export interface EmailPlan extends EmailPlanCounts {
 export async function planEmailCampaign(input: {
   selection: EmailSelection;
   kind: EmailKind;
-  /** The email (and subject), to see which blanks it needs. */
-  html: string;
-  subject: string;
 }): Promise<EmailPlan> {
   const everyone = await resolveEmailSelection(input.selection);
-  const fields = [
-    ...mergeFieldsIn(input.html),
-    ...mergeFieldsIn(input.subject),
-  ];
   const plan: EmailPlan = {
     matched: Math.min(everyone.length, EMAIL_MAX_RECIPIENTS),
     unsubscribed: 0,
     noPermission: 0,
-    missingValue: 0,
     willGet: 0,
     overLimit: everyone.length > EMAIL_MAX_RECIPIENTS,
     keys: [],
   };
   for (const contact of everyone.slice(0, EMAIL_MAX_RECIPIENTS)) {
     const unsubscribed =
-      contact.suppressed ||
-      Boolean(contact.insider?.unsubscribed) ||
-      Boolean(contact.subscriber?.unsubscribed);
+      contact.suppressed || Boolean(contact.subscriber?.unsubscribed);
     if (input.kind === "MARKETING" && unsubscribed) plan.unsubscribed++;
     else if (!emailAllowed(contact, input.kind)) plan.noPermission++;
-    else if (!emailValuesFor(contact, fields)) plan.missingValue++;
     else plan.keys.push(contact.key);
   }
   plan.willGet = plan.keys.length;
@@ -259,10 +235,6 @@ export async function sendEmailCampaignBatch(
     EMAIL_SEND_BATCH,
   );
   const contacts = await loadEmailContacts(unique);
-  const fields = [
-    ...mergeFieldsIn(campaign.html),
-    ...mergeFieldsIn(campaign.subject),
-  ];
   const result: EmailBatchResult = {
     sent: 0,
     failed: 0,
@@ -272,7 +244,7 @@ export async function sendEmailCampaignBatch(
   const ready: { deliveryId: string; to: string; email: RenderedEmail }[] = [];
   for (const contact of contacts) {
     const values = emailAllowed(contact, campaign.kind)
-      ? emailValuesFor(contact, fields)
+      ? emailValuesFor(contact)
       : null;
     if (!values) {
       result.skipped++;
@@ -285,7 +257,6 @@ export async function sendEmailCampaignBatch(
           data: {
             campaignId,
             email: contact.key,
-            waitlistEntryId: contact.insider?.id ?? null,
             customerId: contact.customer?.id ?? null,
           },
           select: { id: true },

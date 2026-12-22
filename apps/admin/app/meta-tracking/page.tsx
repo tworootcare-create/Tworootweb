@@ -33,7 +33,7 @@ const EVENT_LABELS: Record<string, string> = {
   InitiateCheckout: "Started checkout",
   AddPaymentInfo: "Chose payment",
   Purchase: "Bought",
-  Lead: "Signed up (waitlist, Insiders, newsletter)",
+  Lead: "Signed up (launch list, newsletter)",
   CompleteRegistration: "Made an account",
   Contact: "Sent the contact form",
   OrderDelivered: "Order delivered",

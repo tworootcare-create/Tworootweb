@@ -18,18 +18,12 @@ describe("resolveLayout", () => {
 
   it("uses the saved order and hidden flags", () => {
     const entries = resolveLayout("nav", [
-      { id: "insiders" },
+      { id: "ourStory" },
       { id: "shopAll", hidden: true },
       { id: "pickleball" },
       { id: "pilates" },
-      { id: "ourStory" },
     ]);
-    expect(visibleIds(entries)).toEqual([
-      "insiders",
-      "pickleball",
-      "pilates",
-      "ourStory",
-    ]);
+    expect(visibleIds(entries)).toEqual(["ourStory", "pickleball", "pilates"]);
     expect(isDefaultLayout("nav", entries)).toBe(false);
   });
 
@@ -41,11 +35,9 @@ describe("resolveLayout", () => {
       { id: "shopAll" },
     ]);
     // Missing ones go right after the item before them in the code's
-    // order: pickleball after shopAll, pilates after pickleball, insiders
-    // after ourStory.
+    // order: pickleball after shopAll, pilates after pickleball.
     expect(entries.map((e) => e.id)).toEqual([
       "ourStory",
-      "insiders",
       "shopAll",
       "pickleball",
       "pilates",

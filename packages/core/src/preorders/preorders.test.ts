@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  lapPricingFor,
   liveTier,
   tierState,
   tierWindows,
@@ -24,7 +23,6 @@ describe("tier timing", () => {
     percent: [15, 10, 8][i]!,
     giftVariantId: null,
     giftLabel: null,
-    insidersOnly: i === 0,
   }));
 
   it("runs tiers back to back", () => {
@@ -50,37 +48,6 @@ describe("tier timing", () => {
   });
 });
 
-describe("Insider week and public laps", () => {
-  it("gives Insiders only the lap percent in an Insiders-only lap", () => {
-    const insiderWeek = { insidersOnly: true };
-    expect(lapPricingFor(insiderWeek, true)).toEqual({
-      lapApplies: true,
-      insiderExtra: false,
-    });
-    // Everyone else gets no lap price: they can't check out yet.
-    expect(lapPricingFor(insiderWeek, false)).toEqual({
-      lapApplies: false,
-      insiderExtra: false,
-    });
-  });
-
-  it("gives everyone the lap and Insiders their extra % in a public lap", () => {
-    const publicLap = { insidersOnly: false };
-    expect(lapPricingFor(publicLap, false)).toEqual({
-      lapApplies: true,
-      insiderExtra: true,
-    });
-    expect(lapPricingFor(publicLap, true)).toEqual({
-      lapApplies: true,
-      insiderExtra: true,
-    });
-    expect(lapPricingFor(null, true)).toEqual({
-      lapApplies: false,
-      insiderExtra: true,
-    });
-  });
-});
-
 describe("campaign form checks", () => {
   const good: PreorderCampaignInput = {
     name: "Launch pre-order",
@@ -88,7 +55,6 @@ describe("campaign form checks", () => {
     startDate: "2026-12-01",
     expectedShipDate: null,
     productIds: ["p1"],
-    insiderGiftVariantId: null,
     tiers: [
       {
         label: "Tier 1",
@@ -128,7 +94,6 @@ describe("storefront state", () => {
     percent: 10,
     giftVariantId: null,
     giftLabel: null,
-    insidersOnly: false,
   }));
   const campaign = { isActive: true, startsAt: start, tiers };
 

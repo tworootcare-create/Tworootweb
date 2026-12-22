@@ -7,8 +7,8 @@ import { prisma } from "@palmpocket/database";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 process.env.ADMIN_SESSION_JWT_SECRET ??= "test-admin-session-secret";
-process.env.INSIDER_LINK_SECRET ??=
-  "test-insider-link-secret-at-least-32-chars";
+process.env.UNSUBSCRIBE_LINK_SECRET ??=
+  "test-unsubscribe-secret-at-least-32-chars";
 // Never a real email: without a Resend key the sender only logs.
 delete process.env.RESEND_API_KEY;
 
@@ -45,12 +45,12 @@ describe.skipIf(!process.env.DATABASE_URL)(
       const adminEmail = `test-em-admin-${tag}@example.com`;
       process.env.SUPERADMIN_EMAIL = adminEmail;
       adminCookie = await makeStaff(adminEmail);
-      const row = await prisma.waitlistEntry.create({
+      const row = await prisma.newsletterSubscriber.create({
         data: {
-          fullName: "Route Test",
           email,
-          phone: `+9196${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`,
+          source: "test",
           consentVersion: "test",
+          consentedAt: new Date(),
         },
       });
       entryId = row.id;
@@ -64,7 +64,7 @@ describe.skipIf(!process.env.DATABASE_URL)(
       await prisma.emailCampaign.deleteMany({
         where: { id: { in: campaigns.map((c) => c.id) } },
       });
-      await prisma.waitlistEntry.delete({ where: { id: entryId } });
+      await prisma.newsletterSubscriber.delete({ where: { id: entryId } });
       await prisma.auditLog.deleteMany({
         where: { staffUserId: { in: staffIds } },
       });
@@ -133,8 +133,6 @@ describe.skipIf(!process.env.DATABASE_URL)(
         request("/api/email/plan", adminCookie, {
           selection,
           kind: "MARKETING",
-          html: content.html,
-          subject: content.subject,
         }),
       );
       expect(await plan.json()).toMatchObject({ ok: true, willGet: 1 });

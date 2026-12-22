@@ -42,8 +42,8 @@ function parcel(reference: string): IthinkParcel {
     phone: "+919876543210",
     products: [
       {
-        name: "Palm & Pocket Insider card",
-        sku: "INSIDER-CARD",
+        name: "Palm & Pocket wipes",
+        sku: "WIPES-01",
         quantity: 1,
         price: 1,
       },

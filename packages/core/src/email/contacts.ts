@@ -8,11 +8,11 @@ import type {
 } from "./campaignShared";
 
 /**
- * Everyone an admin Email can go to (owner, 2026-12-14): approved Insiders,
- * customers and newsletter subscribers, one row per email address
- * (lowercased). Someone in two or three lists is one row with each part.
+ * Everyone an admin Email can go to (owner, 2026-12-14): customers and
+ * newsletter subscribers, one row per email address (lowercased). Someone in
+ * both lists is one row with each part.
  *
- * All three lists are read whole and merged here, like WhatsApp contacts
+ * Both lists are read whole and merged here, like WhatsApp contacts
  * (hundreds to low thousands of people). Move the merge into a database
  * view if they grow far past that.
  */
@@ -22,12 +22,6 @@ export interface EmailContact {
   name: string;
   /** Unsubscribed from an admin Email link. */
   suppressed: boolean;
-  insider: {
-    id: string;
-    code: string | null;
-    joinedAt: Date;
-    unsubscribed: boolean;
-  } | null;
   customer: {
     id: string;
     joinedAt: Date;
@@ -54,18 +48,7 @@ export async function loadEmailContacts(
   const only = keys
     ? { email: { in: keys, mode: "insensitive" as const } }
     : {};
-  const [insiders, customers, subscribers, suppressed] = await Promise.all([
-    prisma.waitlistEntry.findMany({
-      where: { status: "APPROVED", ...only },
-      select: {
-        id: true,
-        fullName: true,
-        email: true,
-        insiderCode: true,
-        submittedAt: true,
-        unsubscribedAt: true,
-      },
-    }),
+  const [customers, subscribers, suppressed] = await Promise.all([
     prisma.customer.findMany({
       where: {
         deletedAt: null,
@@ -116,7 +99,6 @@ export async function loadEmailContacts(
         key,
         name: "",
         suppressed: blocked.has(key),
-        insider: null,
         customer: null,
         subscriber: null,
       };
@@ -125,14 +107,6 @@ export async function loadEmailContacts(
     if (!contact.name && name.trim()) contact.name = name.trim();
     return contact;
   };
-  for (const r of insiders) {
-    row(r.email, r.fullName).insider = {
-      id: r.id,
-      code: r.insiderCode,
-      joinedAt: r.submittedAt,
-      unsubscribed: Boolean(r.unsubscribedAt),
-    };
-  }
   for (const r of customers) {
     if (!r.email) continue;
     row(r.email, r.name ?? "").customer = {
@@ -153,10 +127,9 @@ export async function loadEmailContacts(
   return [...byEmail.values()];
 }
 
-/** When they first showed up, in any of the three lists. */
+/** When they first showed up, in either list. */
 export function emailContactJoinedAt(contact: EmailContact): Date {
   const dates = [
-    contact.insider?.joinedAt,
     contact.customer?.joinedAt,
     contact.subscriber?.joinedAt,
   ].filter((d): d is Date => Boolean(d));
@@ -164,21 +137,18 @@ export function emailContactJoinedAt(contact: EmailContact): Date {
 }
 
 /**
- * Offers and news: Insiders and subscribers who ticked the signup box, and
- * nobody who unsubscribed anywhere (an Insider email, the newsletter, or an
- * admin Email link). Customers alone haven't agreed to marketing email.
+ * Offers and news: subscribers who ticked the signup box, and nobody who
+ * unsubscribed anywhere (the newsletter or an admin Email link). Customers
+ * alone haven't agreed to marketing email.
  */
 export function emailMarketingAllowed(contact: EmailContact): boolean {
-  if (contact.suppressed) return false;
-  if (contact.insider?.unsubscribed || contact.subscriber?.unsubscribed) {
-    return false;
-  }
-  return Boolean(contact.insider) || Boolean(contact.subscriber?.consented);
+  if (contact.suppressed || contact.subscriber?.unsubscribed) return false;
+  return Boolean(contact.subscriber?.consented);
 }
 
-/** About their order or membership: Insiders and anyone who bought. */
+/** About their order: anyone who bought. */
 export function emailServiceAllowed(contact: EmailContact): boolean {
-  return Boolean(contact.insider) || (contact.customer?.orders ?? 0) > 0;
+  return (contact.customer?.orders ?? 0) > 0;
 }
 
 export function emailAllowed(contact: EmailContact, kind: EmailKind): boolean {
@@ -200,11 +170,8 @@ export function emailContactMatches(
 ): boolean {
   const orders = contact.customer?.orders ?? 0;
   switch (filter.group) {
-    case "insiders":
-      if (!contact.insider) return false;
-      break;
     case "customers":
-      if (contact.insider || !contact.customer) return false;
+      if (!contact.customer) return false;
       break;
     case "bought":
       if (orders === 0) return false;
@@ -229,9 +196,7 @@ export function emailContactMatches(
   const q = filter.q?.trim().toLowerCase();
   if (q) {
     const hit =
-      contact.name.toLowerCase().includes(q) ||
-      contact.key.includes(q) ||
-      contact.insider?.code?.toLowerCase() === q;
+      contact.name.toLowerCase().includes(q) || contact.key.includes(q);
     if (!hit) return false;
   }
   return true;
@@ -251,10 +216,8 @@ export function toEmailContactRow(contact: EmailContact): EmailContactRow {
     key: contact.key,
     name: contact.name,
     email: contact.key,
-    insider: Boolean(contact.insider),
     customer: Boolean(contact.customer),
     subscriber: Boolean(contact.subscriber),
-    insiderCode: contact.insider?.code ?? null,
     orders: contact.customer?.orders ?? 0,
     offersOk: emailMarketingAllowed(contact),
     joinedAt: emailContactJoinedAt(contact).toISOString(),

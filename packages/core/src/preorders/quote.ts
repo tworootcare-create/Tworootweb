@@ -2,12 +2,11 @@ import { prisma } from "@palmpocket/database";
 import { variantLabelOf } from "../commerce/variantLabel";
 import { leadImageInclude, leadImageUrl } from "../commerce/leadImage";
 import type { FreeItem } from "../pricing/engine";
-import type { PreorderCampaignView, PreorderTierView } from "./campaign";
+import type { PreorderTierView } from "./campaign";
 
 /**
  * The free items on a pre-order: the lap's gift (one per order, owner
- * 2026-12-10, however many items are in the bag), the
- * Insider gift (one per order) and free items from coupons. The price, the
+ * 2026-12-10, however many items are in the bag) and free items from coupons. The price, the
  * reserve and the balance are worked out by the bag (`getCartView`), with
  * the same engine as every other order.
  */
@@ -41,18 +40,12 @@ async function giftLabels(variantIds: string[]): Promise<Map<string, string>> {
 }
 
 export async function preorderGiftsFor(input: {
-  campaign: Pick<PreorderCampaignView, "insiderGiftVariantId">;
   tier: Pick<PreorderTierView, "label" | "giftVariantId" | "giftLabel">;
   /** Paid items in the bag. */
   itemCount: number;
-  /** The Insider discount is on for this bag. */
-  insider: boolean;
   freeItems: readonly FreeItem[];
 }): Promise<PreorderGift[]> {
-  const ids = [
-    input.tier.giftVariantId,
-    input.insider ? input.campaign.insiderGiftVariantId : null,
-  ].filter((id): id is string => Boolean(id));
+  const ids = input.tier.giftVariantId ? [input.tier.giftVariantId] : [];
   const labels = await giftLabels(ids);
   const gifts: Omit<PreorderGift, "imageUrl">[] = [];
   const box = input.tier.giftVariantId;
@@ -62,14 +55,6 @@ export async function preorderGiftsFor(input: {
       quantity: 1,
       reason: input.tier.giftLabel?.trim() || `${input.tier.label} mystery box`,
       itemLabel: labels.get(box)!,
-    });
-  const insiderGift = input.campaign.insiderGiftVariantId;
-  if (input.insider && insiderGift && labels.has(insiderGift))
-    gifts.push({
-      variantId: insiderGift,
-      quantity: 1,
-      reason: "Insider gift",
-      itemLabel: labels.get(insiderGift)!,
     });
   for (const free of input.freeItems) {
     gifts.push({

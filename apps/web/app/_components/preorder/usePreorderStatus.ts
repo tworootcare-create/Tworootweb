@@ -22,7 +22,6 @@ const NOT_LIVE: PreorderPublicStatus = {
   totalDays: 0,
   endsAt: null,
   expectedShipDate: null,
-  insiderPercent: 0,
 };
 
 function load(): Promise<PreorderPublicStatus | null> {
@@ -69,8 +68,8 @@ export function isOnPreorder(
  * What a product's buy button does right now. LOADING until the status is
  * known, so a click can never land in the wrong mode.
  * - SHOP: normal add to bag.
- * - PREORDER: pre-order is open for this product: Insiders put it in the
- *   bag and pay in full; everyone else gets the "join the Insiders" pop-up.
+ * - PREORDER: pre-order is open for this product: it goes in the bag and
+ *   is paid in full.
  * - SOON / CLOSED: on the campaign, but no lap is running.
  * - LAUNCH: pre-order mode, not on the campaign: waits for launch.
  */
@@ -101,7 +100,7 @@ export function waitingCopy(
     const date = opensAt ? formatOrdinalDate(opensAt) : null;
     return {
       button: date ? `pre-orders open ${date}` : "pre-orders open soon",
-      note: "Insiders can pre-order this as soon as pre-orders open.",
+      note: "You can pre-order this as soon as pre-orders open.",
     };
   }
   if (mode === "CLOSED")

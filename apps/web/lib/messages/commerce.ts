@@ -21,8 +21,6 @@ export const CART_ERRORS: Record<string, string> = {
   PREORDER_ONLY:
     "We're only taking pre-orders right now, and this one isn't on pre-order. It opens at launch.",
   INVALID_QUANTITY: "Pick a quantity from 1 to 10.",
-  INSIDERS_ONLY:
-    "Pre-orders are for Palm & Pocket Insiders. Apply to become one, or sign in if you already are.",
   NETWORK: "We couldn't update your bag. Check your connection and try again.",
 };
 
@@ -39,14 +37,8 @@ export function codeMessage(input: {
       return "Sign in to use this code.";
     case "FIRST_ORDER_ONLY":
       return "This code is for your first order only.";
-    case "INSIDERS_ONLY":
-      return "This code is for Palm & Pocket Insiders.";
     case "ALREADY_USED":
       return "You've already used this code.";
-    case "INSIDER_CODE_NOT_YOURS":
-      return "Insider codes only work when you're signed in with the email or phone you joined with.";
-    case "INSIDER_SIGN_IN":
-      return "Sign in with the email or phone you joined with to use your Insider code.";
     case "MIN_ORDER":
       return `Add ${rupees(input.short ?? 0)} more to use this code.`;
     case "MIN_ITEMS":
@@ -55,8 +47,6 @@ export function codeMessage(input: {
       return "Nothing in your bag qualifies for this code.";
     case "PREPAID_ONLY":
       return "This code works with online payment only.";
-    case "NOT_WITH_INSIDER":
-      return "This code can't be used with your Insider discount. We've kept the one that saves you more.";
     case "NOT_WITH_COUPON":
       return input.blockedBy
         ? `This code can't be used with ${input.blockedBy}. We've kept the one that saves you more.`
@@ -77,8 +67,6 @@ export function codeMessage(input: {
 export const SIGN_IN_ERRORS: Record<string, string> = {
   TIMEOUT:
     "That took too long. Try again, or pick the other way to get your code (WhatsApp, SMS or email).",
-  UNKNOWN_INSIDER:
-    "That Insider ID doesn't match any member. Check the card, or sign in with your email or mobile number.",
   INVALID_EMAIL: "That email doesn't look right. Check it and try again.",
   INVALID_PHONE: "Enter a 10-digit mobile number.",
   PHONE_UNAVAILABLE:

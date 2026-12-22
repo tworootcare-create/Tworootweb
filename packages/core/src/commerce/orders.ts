@@ -68,7 +68,6 @@ export type PlaceOrderResult =
       reason:
         | "NOT_SIGNED_IN"
         | "PREORDER_ONLY"
-        | "INSIDERS_ONLY"
         | "EMPTY_CART"
         | "CART_NEEDS_ATTENTION"
         | "ADDRESS_REQUIRED"
@@ -228,7 +227,6 @@ export async function placeOrder(input: {
     { paymentMethod: input.paymentMethod },
   );
   if (view.lines.length === 0) return { ok: false, reason: "EMPTY_CART", view };
-  if (view.insidersOnly) return { ok: false, reason: "INSIDERS_ONLY", view };
   if (!view.canCheckout)
     return { ok: false, reason: "CART_NEEDS_ATTENTION", view };
   const preorder = view.preorder;
@@ -268,9 +266,6 @@ export async function placeOrder(input: {
   const holdUntil = new Date(
     now.getTime() + settings.paymentHoldMinutes * 60 * 1000,
   );
-  const insiderDiscount = pricing.discounts
-    .filter((d) => d.kind === "INSIDER")
-    .reduce((sum, d) => sum + d.amount, 0);
 
   let order: { id: string; orderNumber: string } | null = null;
   for (let attempt = 0; attempt < 3 && !order; attempt++) {
@@ -307,7 +302,7 @@ export async function placeOrder(input: {
             warehouseId: string;
             reason: string;
           }[] = [];
-          // A pre-order's gifts (lap mystery box, Insider gift) count the
+          // A pre-order's gifts (lap mystery box) count the
           // same way: held if in stock, otherwise flagged for staff.
           const extras = preorder
             ? preorder.gifts.map((gift) => ({
@@ -412,7 +407,6 @@ export async function placeOrder(input: {
                 : {}),
               subtotal: toRupees(pricing.subtotal),
               discountTotal: toRupees(pricing.discountTotal),
-              insiderDiscount: toRupees(insiderDiscount),
               shippingTotal: toRupees(pricing.shippingFee),
               codFee: toRupees(pricing.codFee),
               taxTotal: toRupees(

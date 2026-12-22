@@ -29,12 +29,10 @@ import {
 } from "../_components/ui";
 import { CouponRowActions } from "./_components/CouponActions";
 import { PriceChecker } from "./_components/PriceChecker";
-import { InsiderDiscountTab } from "./_insider";
 import { PreorderTab } from "./_preorder";
 
 const TABS = [
   { id: "coupons", label: "Coupons" },
-  { id: "insider", label: "Insider discount" },
   { id: "preorder", label: "Pre-order" },
   { id: "checker", label: "Price checker" },
 ] as const;
@@ -84,7 +82,7 @@ export default async function CouponsPage({
     <main className="flex flex-col gap-6">
       <PageHeader
         title="Coupons and discounts"
-        description="Every way a price can come down: coupons, the Insider discount and the pre-order. Use the price checker to see what a customer would pay."
+        description="Every way a price can come down: coupons and the pre-order. Use the price checker to see what a customer would pay."
         actions={
           tab === "coupons" ? (
             <LinkButton href="/coupons/new">Add coupon</LinkButton>
@@ -93,9 +91,6 @@ export default async function CouponsPage({
       />
       <AdminTabLinks basePath="/coupons" tabs={TABS} active={tab} />
       {tab === "coupons" ? <CouponsTab params={params} /> : null}
-      {tab === "insider" ? (
-        <InsiderDiscountTab canManage={can("waitlist:manage")} />
-      ) : null}
       {tab === "preorder" ? (
         <PreorderTab canManage={can("coupon:update")} />
       ) : null}

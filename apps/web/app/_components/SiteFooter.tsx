@@ -41,11 +41,6 @@ const FOOTER_COLUMNS: readonly {
       },
       pilates: { text: "footer.link.pilates", href: "/collection/pilates" },
       bestsellers: { text: "footer.link.bestsellers", href: "/collection/all" },
-      findYourWei: {
-        text: "footer.link.findYourWei",
-        href: "/insiders",
-        desktopOnly: true,
-      },
     },
   },
   {

@@ -3,10 +3,12 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { defineAdminRoute } from "../../../../_lib/defineAdminRoute";
 import { sendOrderDeliveryEmails } from "../../../../_lib/orderDeliveryEmails";
-import { NOTHING_PASTED } from "../../../../insiders/cards/_tracking";
 import { ITHINK_NOT_SET_UP } from "../../../ithink/_messages";
 
 export const maxDuration = 60;
+
+const NOTHING_PASTED =
+  "No tracking numbers found. Paste the tracking numbers (10 or more digits) from the iThink portal.";
 
 const bodySchema = z.object({ text: z.string().max(2_000) });
 

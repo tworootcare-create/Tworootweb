@@ -207,26 +207,6 @@ export default async function OrdersPage({
     : null;
   const { rows: orders, hasNext } = trimPage(fetched);
 
-  // Shoppers who signed in with a phone have no email on the order; show
-  // the one from their Insider or waitlist signup instead (owner, 2026-12-10).
-  const phonesWithoutEmail = [
-    ...new Set(
-      orders
-        .filter((o) => !o.contactEmail && !o.customer.email)
-        .map((o) => o.contactPhone ?? o.customer.phone)
-        .filter((phone): phone is string => Boolean(phone)),
-    ),
-  ];
-  const signupEmails = new Map(
-    phonesWithoutEmail.length
-      ? (
-          await prisma.waitlistEntry.findMany({
-            where: { phone: { in: phonesWithoutEmail } },
-            select: { phone: true, email: true },
-          })
-        ).map((entry) => [entry.phone, entry.email])
-      : [],
-  );
   const openShipments =
     canUpdate && readIthinkConfig() ? await countOpenOrderShipments() : 0;
 
@@ -428,14 +408,7 @@ export default async function OrdersPage({
                   <AdminTableCell>
                     <CustomerCell
                       name={order.customer.name}
-                      email={
-                        order.contactEmail ??
-                        order.customer.email ??
-                        signupEmails.get(
-                          order.contactPhone ?? order.customer.phone ?? "",
-                        ) ??
-                        null
-                      }
+                      email={order.contactEmail ?? order.customer.email ?? null}
                       phone={order.contactPhone ?? order.customer.phone}
                     />
                   </AdminTableCell>

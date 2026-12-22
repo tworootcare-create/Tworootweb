@@ -63,11 +63,10 @@ describe.skipIf(!process.env.DATABASE_URL)(
           text: { "nav.shopAll": "Everything", "nav.pilates": "Pilates" },
           layouts: {
             nav: [
-              { id: "insiders" },
+              { id: "ourStory" },
               { id: "shopAll" },
               { id: "pickleball" },
               { id: "pilates" },
-              { id: "ourStory" },
             ],
           },
         },
@@ -83,7 +82,7 @@ describe.skipIf(!process.env.DATABASE_URL)(
 
       const preview = await getSiteContent({ draft: true });
       expect(preview.text["nav.shopAll"]).toBe("Everything");
-      expect(visibleIds(preview.layouts.nav)[0]).toBe("insiders");
+      expect(visibleIds(preview.layouts.nav)[0]).toBe("ourStory");
     });
 
     it("refuses a bad value and saves nothing from that request", async () => {
@@ -102,7 +101,7 @@ describe.skipIf(!process.env.DATABASE_URL)(
       expect(await countSiteContentDrafts()).toBe(0);
       const live = await getSiteContent();
       expect(live.text["nav.shopAll"]).toBe("Everything");
-      expect(visibleIds(live.layouts.nav)[0]).toBe("insiders");
+      expect(visibleIds(live.layouts.nav)[0]).toBe("ourStory");
       // Nothing to publish the second time.
       expect(await publishSiteContent(actor)).toEqual({
         ok: true,
@@ -111,11 +110,11 @@ describe.skipIf(!process.env.DATABASE_URL)(
     });
 
     it("discards drafts", async () => {
-      await saveSiteContentDraft({ text: { "nav.insiders": "Club" } }, actor);
+      await saveSiteContentDraft({ text: { "nav.ourStory": "Story" } }, actor);
       expect(await countSiteContentDrafts()).toBe(1);
       await discardSiteContentDrafts(actor);
       expect(await countSiteContentDrafts()).toBe(0);
-      expect((await getSiteContent()).text["nav.insiders"]).toBe("insiders");
+      expect((await getSiteContent()).text["nav.ourStory"]).toBe("our story");
     });
 
     it("goes back to an earlier version, and back to the original", async () => {
@@ -133,7 +132,7 @@ describe.skipIf(!process.env.DATABASE_URL)(
       await restoreSiteContentVersion(first.id, actor);
       const restored = await getSiteContent();
       expect(restored.text["nav.shopAll"]).toBe("Everything");
-      expect(visibleIds(restored.layouts.nav)[0]).toBe("insiders");
+      expect(visibleIds(restored.layouts.nav)[0]).toBe("ourStory");
 
       // Setting the original words back stores nothing at all.
       await saveSiteContentDraft(
@@ -145,7 +144,6 @@ describe.skipIf(!process.env.DATABASE_URL)(
               { id: "pickleball" },
               { id: "pilates" },
               { id: "ourStory" },
-              { id: "insiders" },
             ],
           },
         },

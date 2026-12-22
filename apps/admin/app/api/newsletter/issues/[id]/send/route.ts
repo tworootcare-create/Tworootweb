@@ -2,7 +2,7 @@ import { NEWSLETTER_BATCH_SIZE, sendNewsletterBatch } from "@palmpocket/core";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { defineAdminRoute } from "../../../../_lib/defineAdminRoute";
-import { webUrl } from "../../../../insiders/_lib/insiderMail";
+import { webUrl } from "../../../../_lib/webUrl";
 
 export const maxDuration = 60;
 
@@ -14,12 +14,12 @@ const bodySchema = z.object({
 export const POST = defineAdminRoute<typeof bodySchema, { id: string }>(
   { permission: "newsletter:manage", body: bodySchema },
   async ({ staff, body, params }) => {
-    if (!process.env.INSIDER_LINK_SECRET) {
+    if (!process.env.UNSUBSCRIBE_LINK_SECRET) {
       return NextResponse.json(
         {
           ok: false,
           error:
-            "Unsubscribe links can't be made: INSIDER_LINK_SECRET isn't set on this site.",
+            "Unsubscribe links can't be made: UNSUBSCRIBE_LINK_SECRET isn't set on this site.",
         },
         { status: 503 },
       );
@@ -28,7 +28,7 @@ export const POST = defineAdminRoute<typeof bodySchema, { id: string }>(
       params.id,
       body.max,
       { staffUserId: staff.staffUserId },
-      { siteUrl: webUrl(), secret: process.env.INSIDER_LINK_SECRET },
+      { siteUrl: webUrl(), secret: process.env.UNSUBSCRIBE_LINK_SECRET },
     );
     if (!result.ok) {
       return NextResponse.json(

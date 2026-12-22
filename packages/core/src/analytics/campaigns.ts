@@ -6,7 +6,7 @@ import { prisma } from "@palmpocket/database";
  * "launchweek" split one push into several report rows.
  */
 export async function listKnownCampaigns(limit = 20): Promise<string[]> {
-  const rows = await prisma.waitlistEntry.groupBy({
+  const rows = await prisma.launchSignup.groupBy({
     by: ["utmCampaign"],
     where: { utmCampaign: { not: null } },
     _max: { submittedAt: true },

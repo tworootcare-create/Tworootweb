@@ -1,7 +1,7 @@
 import { prisma } from "@palmpocket/database";
 import { getOrderDetailById } from "../../commerce/account";
 import { firstNameOf } from "./purposes";
-import { publicSiteUrl } from "./memberValues";
+import { publicSiteUrl } from "./siteUrl";
 import { sendWhatsApp, type SendWhatsAppResult } from "./send";
 import type { TemplatePurpose } from "./purposes";
 
@@ -128,7 +128,7 @@ const REMINDER_GAP_MS = 24 * 60 * 60 * 1000;
 /**
  * "Finish your order" on WhatsApp for an online checkout that wasn't paid
  * (owner, 2026-12-16), sent by staff. Only to shoppers who agreed to WhatsApp
- * offers (Insiders, or the checkout tick box): Meta counts it as marketing.
+ * offers (the checkout tick box): Meta counts it as marketing.
  * Recorded in the audit log.
  */
 export async function sendCheckoutReminder(

@@ -18,7 +18,6 @@ const CONTENT_PAGES = [
   "/warranty",
   "/about",
   "/contact",
-  "/insiders",
 ];
 
 function isAuthorized(header: string | null, secret: string | undefined) {

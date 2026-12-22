@@ -32,7 +32,7 @@ export interface AnalyticsQueryOptions {
 
 // Mirrors apps/web/lib/analytics/pageType.ts.
 export const PAGE_TYPES: readonly { value: string; label: string }[] = [
-  { value: "waitlist", label: "Waitlist page" },
+  { value: "waitlist", label: "Coming soon page" },
   { value: "home", label: "Homepage" },
   { value: "collection", label: "Collection pages" },
   { value: "product", label: "Product pages" },
@@ -199,7 +199,7 @@ export function getSourceBreakdown(
          GROUP BY 1, 2, 3, 4`,
       ),
       signupsApply
-        ? prisma.waitlistEntry.groupBy({
+        ? prisma.launchSignup.groupBy({
             by: ["utmSource", "utmMedium", "utmCampaign", "referrerHost"],
             where: { submittedAt: { gte: from, lt: to } },
             _count: { _all: true },
@@ -533,7 +533,7 @@ const FORM_FIELD_LABELS: Record<string, string> = {
 
 /** The last step of each form, in its own words. */
 const FORM_DONE_LABELS: Record<string, string> = {
-  waitlist: "Joined",
+  waitlist: "Joined the launch list",
   contact: "Message sent",
   warranty: "Claim sent",
 };
@@ -570,7 +570,7 @@ export function getLocations(
       ),
       signupsHidden
         ? Promise.resolve([])
-        : prisma.waitlistEntry.groupBy({
+        : prisma.launchSignup.groupBy({
             by: ["city", "country"],
             where: { submittedAt: { gte: from, lt: to } },
             _count: { _all: true },
@@ -734,7 +734,7 @@ export interface JourneyReport {
 }
 
 // Page type, or the first part of the address for pages without one
-// (checkout, account, insider).
+// (checkout, account).
 const PAGE_KIND =
   "if(properties.page_type = 'other' OR properties.page_type IS NULL, coalesce(nullIf(extract(properties.$pathname, '^/([^/?#]+)'), ''), 'home'), properties.page_type)";
 

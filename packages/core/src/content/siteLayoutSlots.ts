@@ -44,7 +44,6 @@ export const SITE_LAYOUTS = [
       link("pickleball", "Pickleball", "/collection/pickleball"),
       link("pilates", "Pilates", "/collection/pilates"),
       link("ourStory", "Our story", "/about"),
-      link("insiders", "Insiders", "/insiders"),
     ],
   },
   {
@@ -54,7 +53,6 @@ export const SITE_LAYOUTS = [
       link("pickleball", "Pickleball", "/collection/pickleball"),
       link("pilates", "Pilates", "/collection/pilates"),
       link("bestsellers", "Bestsellers", "/collection/all"),
-      link("findYourWei", "Find your moment", "/insiders"),
     ],
   },
   {

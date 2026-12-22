@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 const groupBy = vi.fn();
 vi.mock("@palmpocket/database", () => ({
-  prisma: { waitlistEntry: { groupBy: (...a: unknown[]) => groupBy(...a) } },
+  prisma: { launchSignup: { groupBy: (...a: unknown[]) => groupBy(...a) } },
 }));
 
 import { listKnownCampaigns } from "./campaigns";

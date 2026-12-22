@@ -25,8 +25,7 @@ import {
 } from "./storefront";
 import { getPreorderOverview, savePreorderCampaign } from "./index";
 
-// Runs the whole pre-order path against the dev database: Insiders only,
-// fill the bag, pay in full (stock sold). Razorpay is faked by stubbing
+// Runs the whole pre-order path against the dev database: fill the bag, pay in full (stock sold). Razorpay is faked by stubbing
 // fetch. Everything made here is removed afterwards.
 
 const TAG = `pre-${crypto.randomUUID().slice(0, 8)}`;
@@ -50,7 +49,6 @@ describe.skipIf(!process.env.DATABASE_URL)(
     let warehouseId: string;
     let campaignId: string;
     let previousActive: string[] = [];
-    let previousMode: "ADD" | "BEST" | null = null;
     let previousSiteMode: "WAITLIST" | "PREORDERS" | "LIVE" | null = null;
     const customerIds: string[] = [];
     let counter = 0;
@@ -102,15 +100,6 @@ describe.skipIf(!process.env.DATABASE_URL)(
           select: { id: true },
         })
       ).map((c) => c.id);
-      const setting = await prisma.insiderSetting.findUnique({
-        where: { id: "singleton" },
-      });
-      previousMode = setting?.stackMode ?? null;
-      await prisma.insiderSetting.upsert({
-        where: { id: "singleton" },
-        create: { id: "singleton", stackMode: "ADD" },
-        update: { stackMode: "ADD" },
-      });
       await prisma.storeSetting.upsert({
         where: { id: "singleton" },
         create: { id: "singleton" },
@@ -178,7 +167,6 @@ describe.skipIf(!process.env.DATABASE_URL)(
           startDate: istToday(),
           expectedShipDate: null,
           productIds: [productId],
-          insiderGiftVariantId: null,
           tiers: [
             {
               label: "Tier 1",
@@ -237,9 +225,6 @@ describe.skipIf(!process.env.DATABASE_URL)(
         where: { orderId: { in: orderIds } },
       });
       await prisma.order.deleteMany({ where: { id: { in: orderIds } } });
-      await prisma.waitlistEntry.deleteMany({
-        where: { email: { startsWith: `${TAG}-` } },
-      });
       await prisma.cartItem.deleteMany({
         where: { cart: { customerId: { in: customerIds } } },
       });
@@ -260,11 +245,6 @@ describe.skipIf(!process.env.DATABASE_URL)(
         await prisma.preorderCampaign.updateMany({
           where: { id: { in: previousActive } },
           data: { isActive: true },
-        });
-      if (previousMode)
-        await prisma.insiderSetting.update({
-          where: { id: "singleton" },
-          data: { stackMode: previousMode },
         });
       await prisma.auditLog.deleteMany({
         where: {
@@ -292,24 +272,13 @@ describe.skipIf(!process.env.DATABASE_URL)(
       await prisma.warehouse.deleteMany({ where: { id: warehouseId } });
     }, 240000);
 
-    /** A signed-in customer; an approved Insider unless `insider` is false. */
-    async function makeCustomer(insider = true) {
+    /** A signed-in customer with a saved address. */
+    async function makeCustomer() {
       const email = `${TAG}-${customerIds.length}@example.test`;
       const customer = await prisma.customer.create({
         data: { email, emailVerifiedAt: new Date(), name: "Pre Buyer" },
       });
       customerIds.push(customer.id);
-      if (insider)
-        await prisma.waitlistEntry.create({
-          data: {
-            fullName: "Pre Buyer",
-            email,
-            phone: `+9198${Math.floor(10000000 + Math.random() * 89999999)}`,
-            consentVersion: "test",
-            status: "APPROVED",
-            insiderCode: `T${TAG}${customerIds.length}`.toUpperCase(),
-          },
-        });
       const address = await prisma.address.create({
         data: {
           customerId: customer.id,
@@ -457,68 +426,6 @@ describe.skipIf(!process.env.DATABASE_URL)(
       }
     });
 
-    it("Insider week lets only Insiders check out, a public lap lets everyone", async () => {
-      const guest = { customerId: null, guestToken: `guest-${TAG}` };
-      const setInsiderWeek = (on: boolean) =>
-        prisma.preorderTier.updateMany({
-          where: { campaignId, position: 1 },
-          data: { insidersOnly: on },
-        });
-      try {
-        // Tier 1 as a public lap: anyone can check out.
-        expect(await addToCart(guest, variantId, 1)).toMatchObject({
-          ok: true,
-        });
-        const outsider = await makeCustomer(false);
-        await addToCart({ customerId: outsider.id }, variantId, 1);
-        const publicView = await getCartView({ customerId: outsider.id });
-        expect(publicView.insidersOnly).toBe(false);
-        expect(publicView.canCheckout).toBe(true);
-        expect(publicView.preorder?.percent).toBe(15);
-
-        // Tier 1 as Insider week: only Insiders.
-        await setInsiderWeek(true);
-        const guestView = await getCartView(guest);
-        expect(guestView.insidersOnly).toBe(true);
-        expect(guestView.canCheckout).toBe(false);
-        const outsiderView = await getCartView({ customerId: outsider.id });
-        expect(outsiderView.insidersOnly).toBe(true);
-        expect(outsiderView.canCheckout).toBe(false);
-        // They see no lap price they can't buy at.
-        expect(outsiderView.preorder?.percent).toBe(0);
-
-        // A waiting application isn't an Insider yet.
-        const waiting = await makeCustomer();
-        await prisma.waitlistEntry.updateMany({
-          where: { email: `${TAG}-${customerIds.length - 1}@example.test` },
-          data: { status: "APPLIED" },
-        });
-        expect(
-          (await getCartView({ customerId: waiting.id })).insidersOnly,
-        ).toBe(true);
-
-        // An Insider in Insider week pays the lap percent only.
-        const member = await makeCustomer();
-        await addToCart({ customerId: member.id }, variantId, 1);
-        const memberView = await getCartView({ customerId: member.id });
-        expect(memberView.insidersOnly).toBe(false);
-        expect(memberView.pricing.insiderApplied).toBe(false);
-        expect(memberView.pricing.preorderApplied).toBe(true);
-      } finally {
-        await setInsiderWeek(false);
-        await prisma.cartItem.deleteMany({
-          where: {
-            cart: {
-              OR: [
-                { guestToken: guest.guestToken },
-                { customerId: { in: customerIds } },
-              ],
-            },
-          },
-        });
-      }
-    });
-
     it("empties every bag when the site switches to pre-order mode", async () => {
       const guestToken = `bag-${TAG}`;
       await prisma.siteSetting.update({
@@ -568,7 +475,7 @@ describe.skipIf(!process.env.DATABASE_URL)(
       expect(view.canCheckout).toBe(true);
     });
 
-    it("previews each tier's price for everyone and for Insiders", async () => {
+    it("previews each tier's price", async () => {
       const preview = await previewPreorderJourney({
         variantId,
         tiers: [
@@ -578,22 +485,7 @@ describe.skipIf(!process.env.DATABASE_URL)(
       });
       expect(preview?.price).toBe(400000);
       const [one, two] = preview!.tiers;
-      expect(one!.everyone!.total).toBeLessThan(two!.everyone!.total);
-      expect(one!.insider.total).toBeLessThanOrEqual(one!.everyone!.total);
-    });
-
-    it("prices Insider week at the lap percent only, and not for the public", async () => {
-      const preview = await previewPreorderJourney({
-        variantId,
-        tiers: [
-          { label: "Insider week", percent: 20, insidersOnly: true },
-          { label: "Lap 2", percent: 20 },
-        ],
-      });
-      const [week, lap] = preview!.tiers;
-      expect(week!.everyone).toBeNull();
-      // Same 20% lap: Insider week has no Insider % on top, a public lap does.
-      expect(week!.insider.total).toBeGreaterThan(lap!.insider.total);
+      expect(one!.price.total).toBeLessThan(two!.price.total);
     });
 
     it("gives every gift option its value", async () => {
@@ -625,7 +517,7 @@ describe.skipIf(!process.env.DATABASE_URL)(
       // No boxes in stock: the order goes ahead, flagged for staff.
       expect(order.needsAttention).toMatch(/out of stock/);
 
-      // Only 1 left: a second Insider can't take 2.
+      // Only 1 left: a second buyer can't take 2.
       const buyer = await makeCustomer();
       expect(
         await addToCart({ customerId: buyer.id }, variantId, 2),

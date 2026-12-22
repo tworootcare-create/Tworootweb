@@ -22,25 +22,14 @@ import type {
 
 /**
  * Everyone a WhatsApp send from admin can go to (owner, 2026-12-11):
- * approved Insiders and customers with a phone number, one row per number.
- * Someone who is both is one row with both parts.
- *
- * Both lists are read whole and merged here, because a person can sit in
- * either table (or both) and filters look at both parts. Both are small
- * (hundreds to low thousands); if they grow past that, move the merge into
- * a database view.
+ * customers with a phone number, one row per number. The list is read whole
+ * (hundreds to low thousands); if it grows past that, move the filtering
+ * into the database.
  */
 export interface WhatsAppContact {
   /** Phone number, E.164. */
   key: string;
   name: string;
-  insider: {
-    id: string;
-    code: string | null;
-    joinedAt: Date;
-    addressShared: boolean;
-    unsubscribed: boolean;
-  } | null;
   customer: {
     id: string;
     joinedAt: Date;
@@ -65,27 +54,13 @@ export async function loadContacts(
   phones?: string[],
 ): Promise<WhatsAppContact[]> {
   const onlyPhones = phones ? { phone: { in: phones } } : {};
-  const [insiders, customers] = await Promise.all([
-    prisma.waitlistEntry.findMany({
-      where: { status: "APPROVED", ...onlyPhones },
-      select: {
-        id: true,
-        fullName: true,
-        phone: true,
-        insiderCode: true,
-        submittedAt: true,
-        unsubscribedAt: true,
-        cardAddress: { select: { id: true } },
-      },
-    }),
-    prisma.customer.findMany({
-      where: {
-        deletedAt: null,
-        ...(phones ? { phone: { in: phones } } : { phone: { not: null } }),
-      },
-      select: { id: true, name: true, phone: true, createdAt: true },
-    }),
-  ]);
+  const customers = await prisma.customer.findMany({
+    where: {
+      deletedAt: null,
+      ...(phones ? onlyPhones : { phone: { not: null } }),
+    },
+    select: { id: true, name: true, phone: true, createdAt: true },
+  });
   const customerIds = customers.map((c) => c.id);
   const [orders, consents, latest] = customerIds.length
     ? await Promise.all([
@@ -141,20 +116,6 @@ export async function loadContacts(
   const agreed = new Set(consents.map((c) => c.customerId));
 
   const byPhone = new Map<string, WhatsAppContact>();
-  for (const row of insiders) {
-    byPhone.set(row.phone, {
-      key: row.phone,
-      name: row.fullName.trim(),
-      insider: {
-        id: row.id,
-        code: row.insiderCode,
-        joinedAt: row.submittedAt,
-        addressShared: Boolean(row.cardAddress),
-        unsubscribed: Boolean(row.unsubscribedAt),
-      },
-      customer: null,
-    });
-  }
   for (const row of customers) {
     if (!row.phone) continue;
     const part = {
@@ -173,7 +134,6 @@ export async function loadContacts(
       byPhone.set(row.phone, {
         key: row.phone,
         name: row.name?.trim() ?? "",
-        insider: null,
         customer: part,
       });
     }
@@ -181,12 +141,9 @@ export async function loadContacts(
   return [...byPhone.values()];
 }
 
-/** When they first showed up: Insider signup or account, whichever came first. */
+/** When they first showed up: when their account was made. */
 export function contactJoinedAt(contact: WhatsAppContact): Date {
-  const dates = [contact.insider?.joinedAt, contact.customer?.joinedAt].filter(
-    (d): d is Date => Boolean(d),
-  );
-  return new Date(Math.min(...dates.map((d) => d.getTime())));
+  return contact.customer?.joinedAt ?? new Date(0);
 }
 
 function istDayStart(day: string | undefined): Date | null {
@@ -206,12 +163,6 @@ export function contactMatches(
 ): boolean {
   const orders = contact.customer?.orders ?? 0;
   switch (filter.group) {
-    case "insiders":
-      if (!contact.insider) return false;
-      break;
-    case "customers":
-      if (contact.insider || !contact.customer) return false;
-      break;
     case "bought":
       if (orders === 0) return false;
       break;
@@ -220,12 +171,6 @@ export function contactMatches(
       break;
     case "preorder":
       if (!contact.customer?.preorders) return false;
-      break;
-    case "noAddress":
-      if (!contact.insider || contact.insider.addressShared) return false;
-      break;
-    case "addressShared":
-      if (!contact.insider?.addressShared) return false;
       break;
     default:
       break;
@@ -241,8 +186,7 @@ export function contactMatches(
     const nameHit = contact.name.toLowerCase().includes(q);
     const phoneHit =
       qDigits.length >= 3 && digits(contact.key).includes(qDigits);
-    const codeHit = contact.insider?.code?.toLowerCase() === q;
-    if (!nameHit && !phoneHit && !codeHit) return false;
+    if (!nameHit && !phoneHit) return false;
   }
   return true;
 }
@@ -261,10 +205,6 @@ export function toContactRow(contact: WhatsAppContact): ContactRow {
     key: contact.key,
     name: contact.name,
     phone: contact.key,
-    insider: Boolean(contact.insider),
-    customer: Boolean(contact.customer),
-    insiderCode: contact.insider?.code ?? null,
-    addressShared: contact.insider?.addressShared ?? false,
     orders: contact.customer?.orders ?? 0,
     latestOrder: contact.customer?.latestOrder?.number ?? null,
     marketingOk: marketingAllowed(contact),
@@ -305,20 +245,16 @@ export async function resolveSelection(
 }
 
 /**
- * Marketing (offers, announcements): Insiders who haven't unsubscribed, and
- * customers who ticked "WhatsApp offers" at checkout. Meta and the DPDP Act
- * both expect that agreement.
+ * Marketing (offers, announcements): customers who ticked "WhatsApp offers"
+ * at checkout. Meta and the DPDP Act both expect that agreement.
  */
 export function marketingAllowed(contact: WhatsAppContact): boolean {
-  return (
-    Boolean(contact.insider && !contact.insider.unsubscribed) ||
-    Boolean(contact.customer?.marketingConsent)
-  );
+  return Boolean(contact.customer?.marketingConsent);
 }
 
-/** Utility (about their order or membership): Insiders and anyone who bought. */
+/** Utility (about their order): anyone who bought. */
 export function utilityAllowed(contact: WhatsAppContact): boolean {
-  return Boolean(contact.insider) || (contact.customer?.orders ?? 0) > 0;
+  return (contact.customer?.orders ?? 0) > 0;
 }
 
 export function sendAllowed(

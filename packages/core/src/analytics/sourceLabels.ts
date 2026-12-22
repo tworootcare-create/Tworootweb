@@ -19,7 +19,6 @@ const UTM_NAMES: Record<string, string> = {
   google: "Google",
   youtube: "YouTube",
   "founder-outreach": "Founder outreach",
-  "insider-card": "Printed Insider card",
   other: "Other",
 };
 

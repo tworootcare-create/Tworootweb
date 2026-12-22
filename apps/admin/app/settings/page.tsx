@@ -71,13 +71,12 @@ export default async function SettingsPage({
     <main className="flex flex-col gap-6">
       <PageHeader
         title="Site settings"
-        description="Switch the storefront between waitlist and live, and set the launch date."
+        description="Switch the storefront between the coming soon page and the shop, and set the launch date."
       />
       <AdminTabLinks basePath="/settings" tabs={TABS} active={tab} />
       <SiteSettingForm
         initialSiteMode={setting.siteMode}
         initialLaunchAt={setting.launchAt.toISOString()}
-        initialPublicLaunchAt={setting.publicLaunchAt?.toISOString() ?? ""}
         initialShowCountdown={setting.showCountdown}
         initialAllowInternationalPhone={setting.allowInternationalPhone}
         initialShowBlogOnWaitlist={setting.showBlogOnWaitlist}

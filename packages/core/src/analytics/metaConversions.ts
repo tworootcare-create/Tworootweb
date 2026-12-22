@@ -11,7 +11,7 @@ export interface MetaLeadInput extends MetaUserInput {
   eventId: string;
   /** Page the signup happened on. */
   sourceUrl?: string | null;
-  /** Which form, e.g. "waitlist" or "insider_application". */
+  /** Which form, e.g. "launch". */
   contentName?: string;
   now?: Date;
 }

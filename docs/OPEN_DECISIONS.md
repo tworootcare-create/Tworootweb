@@ -25,6 +25,9 @@
 
 ## Decided
 
+- 2026-12-22: no Insiders. The base platform's Insiders program and its name and email waitlist are removed (code,
+  admin pages, website sections, database tables). Use plain words like "customers" or "launch list" instead.
+
 - 2026-12-22: the dial shows the range (face wipes, face mist, sunscreen stick, hand cream, deodorant). Confirm these are
   products the brand really plans, since visitors read them as coming. Type is Satoshi (picked from six options on the page).
 

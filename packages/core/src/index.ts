@@ -268,25 +268,6 @@ export {
 } from "./validation/youtube";
 export { validatePhone } from "./validation/phone";
 export type { PhoneValidationResult } from "./validation/phone";
-export {
-  exportWaitlistEntriesToCsv,
-  getWaitlistStats,
-  listWaitlistEntries,
-  listWaitlistLinkSources,
-  waitlistMemberWhere,
-} from "./waitlist/listWaitlistEntries";
-export { subscribeToWaitlist } from "./waitlist/subscribeToWaitlist";
-export { checkWaitlistRateLimit } from "./waitlist/waitlistRateLimit";
-export type {
-  ListWaitlistEntriesInput,
-  ListWaitlistEntriesResult,
-  SubscribeToWaitlistFailureReason,
-  SubscribeToWaitlistInput,
-  SubscribeToWaitlistResult,
-  WaitlistEntrySummary,
-  WaitlistMemberFilters,
-  WaitlistStats,
-} from "./waitlist/types";
 
 export {
   sanitizeAttribution,
@@ -429,105 +410,7 @@ export {
   type FormFunnel,
   type LocationSummary,
 } from "./analytics/queries";
-export {
-  INSIDER_CODE_PREFIX,
-  generateInsiderCode,
-  normalizeCode,
-  isInsiderCodeFormat,
-  assignInsiderCode,
-  assignMissingInsiderCodes,
-} from "./insiders/insiderCode";
-export { findInsiderPhone, maskPhone } from "./insiders/insiderSignIn";
-export * from "./insiders/applications";
-export * from "./insiders/inviteRewards";
-export {
-  insiderSender,
-  renderInsiderWelcomeEmail,
-  sendInsiderWhatsApp,
-  sendInsiderWelcome,
-  type InsiderWelcomeRecipient,
-} from "./insiders/insiderWelcome";
-export {
-  PRINT_RUN_SIZE,
-  LOW_FREE_CARDS,
-  planPoolFill,
-  fillInsiderCodePool,
-  takeFreePrintedCode,
-  getPrintedCardOverview,
-  insiderCardQrLink,
-  listPrintedCodesForPrint,
-  listCardBatches,
-  MAX_CARDS_PER_BATCH,
-  type CardBatch,
-  type PoolFillPlan,
-  type PoolFillResult,
-  type PrintedCardOverview,
-  type PrintRow,
-} from "./insiders/codePool";
-export {
-  DEFAULT_INSIDER_PERCENT,
-  istDayStart,
-  istDateOf,
-  istLastDayOf,
-  isValidPercent,
-  findTierFor,
-  resolveInsiderPercent,
-  getInsiderDefaultPercent,
-  listInsiderTiers,
-  getInsiderPercentFor,
-  updateInsiderDefaultPercent,
-  createInsiderTier,
-  updateInsiderTier,
-  deleteInsiderTier,
-  getInsiderStackMode,
-  updateInsiderStackMode,
-  type InsiderStackMode,
-  type InsiderTierSummary,
-  type InsiderTierInput,
-  type InsiderTierResult,
-} from "./insiders/insiderTiers";
-export {
-  createInsiderLinkToken,
-  verifyInsiderLinkToken,
-  insiderEmailLinks,
-  insiderAddressUrl,
-  insiderShareMessage,
-  type InsiderEmailLinks,
-  type InsiderLinkPurpose,
-  type VerifyInsiderLinkResult,
-} from "./insiders/insiderLink";
-export {
-  INDIAN_STATES,
-  cardAddressBodySchema,
-  getCardAddressForEntry,
-  saveCardAddress,
-  checkCardAddress,
-  updateCardAddressByStaff,
-  type StaffAddressEditResult,
-  setCardPosted,
-  type CardAddressInput,
-  type CardAddressField,
-  type CardAddressView,
-  type SaveCardAddressResult,
-} from "./insiders/cardAddress";
 export * from "./logistics";
-export {
-  getInsiderOverview,
-  claimInsiderEmailBatch,
-  markInsiderEmailSent,
-  releaseInsiderEmailClaim,
-  logInsiderEmailRun,
-  unsubscribeWaitlistEntry,
-  listInsiderEmailStatus,
-  type InsiderEmailStatus,
-  type InsiderEmailListRow,
-  type InsiderOverview,
-  type InsiderEmailRecipient,
-  type InsiderPickRow,
-  getInsiderRecipients,
-  logInsiderSelectedSend,
-  searchInsiderRecipients,
-} from "./insiders/insiderEmails";
 export {
   RAZORPAY_MIN_AMOUNT_PAISE,
   getRazorpayConfig,
@@ -542,7 +425,6 @@ export {
   type RazorpayOrder,
   type RazorpayPayment,
 } from "./payments/razorpay";
-export { checkInsiderLinkRateLimit } from "./insiders/insiderRateLimit";
 export {
   priceCart,
   allocate,
@@ -577,10 +459,8 @@ export {
 } from "./commerce/paymentChoice";
 export {
   getCustomerIdentity,
-  getInsiderStatus,
   countPlacedOrders,
   type CustomerIdentity,
-  type InsiderStatus,
 } from "./commerce/customerIdentity";
 export {
   resolveCoupons,
@@ -594,7 +474,6 @@ export {
   addToCart,
   quickAddProduct,
   setCartQuantity,
-  setApplyInsider,
   removeCartCode,
   applyCartCode,
   mergeGuestCart,
@@ -743,19 +622,6 @@ export {
 } from "./contact/contactMessages";
 export * from "./messaging/whatsapp";
 export * from "./messaging/sms";
-export {
-  checkInsiderUpdate,
-  deleteInsiderUpdate,
-  isAllowedUpdateLink,
-  listActiveInsiderUpdates,
-  listInsiderUpdates,
-  saveInsiderUpdate,
-} from "./insiders/insiderUpdates";
-export type {
-  InsiderUpdateError,
-  InsiderUpdateInput,
-  InsiderUpdateItem,
-} from "./insiders/insiderUpdates";
 export * from "./preorders";
 
 export {
@@ -765,6 +631,9 @@ export {
   filterText,
   istDayRange,
 } from "./admin/listFilters";
+
+export { istDateOf, istDayStart } from "./dates/istDay";
+export { INDIAN_STATES } from "./geo/indianStates";
 
 export {
   formatIstDate,
@@ -877,3 +746,12 @@ export {
   saveLaunchMoments,
   type LaunchListFilters,
 } from "./launch/launchSignup";
+export {
+  checkLaunchRateLimit,
+  _resetLaunchRateLimiterForTests,
+} from "./launch/launchRateLimit";
+export {
+  createUnsubscribeToken,
+  verifyUnsubscribeToken,
+} from "./links/unsubscribeLink";
+export { checkUnsubscribeRateLimit } from "./links/unsubscribeRateLimit";

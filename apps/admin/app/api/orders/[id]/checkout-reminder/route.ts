@@ -9,7 +9,7 @@ const REASONS: Record<string, string> = {
   NOT_UNPAID: "Only unpaid online checkouts get a reminder.",
   NO_PHONE: "There's no phone number on this order.",
   NO_CONSENT:
-    "This shopper hasn't agreed to WhatsApp offers (not an Insider and didn't tick the box at checkout), so a reminder can't be sent.",
+    "This shopper hasn't agreed to WhatsApp offers (they didn't tick the box at checkout), so a reminder can't be sent.",
   ALREADY_SENT:
     "This shopper got a reminder in the last 24 hours. Try again tomorrow.",
   TEMPLATE_OFF:

@@ -50,7 +50,7 @@ export {
 } from "./templates";
 export * from "./gupshupTemplates";
 export * from "./values";
-export { insiderMessageValues, publicSiteUrl } from "./memberValues";
+export { publicSiteUrl } from "./siteUrl";
 export * from "./failures";
 export * from "./messageLog";
 export * from "./campaign";

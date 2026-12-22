@@ -1,5 +1,4 @@
 import { prisma } from "@palmpocket/database";
-import { getInsiderPercentFor } from "../insiders/insiderTiers";
 
 /** A signed-in customer, with only the contacts they proved they own. */
 export interface CustomerIdentity {
@@ -37,52 +36,6 @@ export async function getCustomerIdentity(
   };
 }
 
-export interface InsiderStatus {
-  waitlistEntryId: string;
-  code: string;
-  percent: number;
-  cardPostedAt: Date | null;
-  hasCardAddress: boolean;
-}
-
-/**
- * The customer's Insider membership, found by their verified email or phone
- * matching a waitlist entry. This is what makes an Insider code "only work
- * for its owner": nothing else unlocks the discount.
- */
-export async function getInsiderStatus(
-  identity: Pick<CustomerIdentity, "email" | "phone">,
-): Promise<InsiderStatus | null> {
-  const or: { email?: string; phone?: string }[] = [];
-  if (identity.email) or.push({ email: identity.email });
-  if (identity.phone) or.push({ phone: identity.phone });
-  if (or.length === 0) return null;
-
-  const entry = await prisma.waitlistEntry.findFirst({
-    where: { OR: or, status: "APPROVED", insiderCode: { not: null } },
-    orderBy: { submittedAt: "asc" },
-    select: {
-      id: true,
-      insiderCode: true,
-      submittedAt: true,
-      cardAddress: { select: { postedAt: true } },
-    },
-  });
-  if (!entry?.insiderCode) return null;
-  return {
-    waitlistEntryId: entry.id,
-    code: entry.insiderCode,
-    percent: await getInsiderPercentFor(entry.submittedAt),
-    cardPostedAt: entry.cardAddress?.postedAt ?? null,
-    hasCardAddress: Boolean(entry.cardAddress),
-  };
-}
-
-/**
- * Orders that count as "placed" for first-order and per-customer checks:
- * paid, or accepted cash on delivery. Matched by account and by verified
- * email or phone, so a second account can't get a second first order.
- */
 export async function countPlacedOrders(
   identity: Pick<CustomerIdentity, "id" | "email" | "phone">,
 ): Promise<number> {

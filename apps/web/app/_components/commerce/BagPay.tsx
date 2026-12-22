@@ -179,8 +179,7 @@ export function BagPay({
       ) : null}
 
       {!cart.canCheckout ? (
-        // Insider week, signed out: sign in (or the Insiders pop-up) at
-        // checkout first.
+        // Can't pay from the bag: carry on at checkout.
         <Link href="/checkout" onClick={onLeave} className={SIGN_IN}>
           {signedIn ? "Continue to checkout" : "Sign in to check out"}
         </Link>

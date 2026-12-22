@@ -10,7 +10,6 @@ const bodySchema = z.object({
       z.object({
         label: z.string().max(60),
         percent: z.number().int().min(0).max(90),
-        insidersOnly: z.boolean().optional(),
       }),
     )
     .min(1)
@@ -18,7 +17,7 @@ const bodySchema = z.object({
 });
 
 // "What a customer pays" under the Pre-order journey table: the form's tiers
-// (saved or not) priced for one product, for everyone and for Insiders.
+// (saved or not) priced for one product.
 export const POST = defineAdminRoute(
   { permission: "coupon:create", body: bodySchema },
   async ({ body }) => {

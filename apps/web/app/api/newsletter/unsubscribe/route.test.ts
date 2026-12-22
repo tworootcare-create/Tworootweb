@@ -5,7 +5,7 @@ const calls = vi.hoisted(() => ({ tokens: [] as string[] }));
 
 vi.mock("@palmpocket/core", () => ({
   getClientIp: () => "1.2.3.4",
-  checkInsiderLinkRateLimit: async () => ({ allowed: true }),
+  checkUnsubscribeRateLimit: async () => ({ allowed: true }),
   unsubscribeNewsletter: async (token: string) => {
     calls.tokens.push(token);
     return token === "good-token" ? "DONE" : "INVALID";

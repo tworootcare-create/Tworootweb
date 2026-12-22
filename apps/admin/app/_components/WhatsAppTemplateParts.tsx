@@ -4,7 +4,7 @@ import type { GupshupTemplateSummary } from "@palmpocket/core";
 import { AdminBadge } from "./ui";
 
 /**
- * WhatsApp template pieces shared by Insiders > WhatsApp sends and the
+ * WhatsApp template pieces shared by WhatsApp > New message and the
  * WhatsApp settings page: a compact, scrolling list of approved templates and
  * a phone-style preview of the message.
  */

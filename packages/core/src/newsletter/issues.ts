@@ -8,9 +8,9 @@ import {
 import { writeAuditLog } from "../admin/auditLog";
 import type { AuditActor } from "../admin/types";
 import {
-  createInsiderLinkToken,
-  verifyInsiderLinkToken,
-} from "../insiders/insiderLink";
+  createUnsubscribeToken,
+  verifyUnsubscribeToken,
+} from "../links/unsubscribeLink";
 
 /**
  * Newsletters written and sent from admin. Who gets one: subscribed people
@@ -167,7 +167,7 @@ export async function countNewsletterAudience(issue: {
   return { remaining, withoutOptIn };
 }
 
-/** The reader's own unsubscribe links. Throws without INSIDER_LINK_SECRET. */
+/** The reader's own unsubscribe links. Throws without UNSUBSCRIBE_LINK_SECRET. */
 export function newsletterLinks(
   subscriberId: string,
   siteUrl: string,
@@ -175,7 +175,7 @@ export function newsletterLinks(
 ): { unsubscribeUrl: string; oneClickUnsubscribeUrl: string } {
   const base = siteUrl.replace(/\/$/, "");
   const token = encodeURIComponent(
-    createInsiderLinkToken("newsletter", subscriberId, secret),
+    createUnsubscribeToken("newsletter", subscriberId, secret),
   );
   return {
     unsubscribeUrl: `${base}/newsletter/unsubscribe?t=${token}`,
@@ -346,10 +346,10 @@ export async function unsubscribeNewsletter(
   token: string,
   secret: string | undefined,
 ): Promise<"DONE" | "INVALID"> {
-  const result = verifyInsiderLinkToken("newsletter", token, secret);
+  const result = verifyUnsubscribeToken("newsletter", token, secret);
   if (!result.ok) return "INVALID";
   await prisma.newsletterSubscriber.updateMany({
-    where: { id: result.entryId, unsubscribedAt: null },
+    where: { id: result.id, unsubscribedAt: null },
     data: { unsubscribedAt: new Date() },
   });
   return "DONE";

@@ -98,7 +98,6 @@ describe.skipIf(!process.env.DATABASE_URL)(
       startDate: "2026-12-01",
       expectedShipDate: null,
       productIds: [productId],
-      insiderGiftVariantId: null,
       tiers: [
         {
           label: "Tier 1",
@@ -151,7 +150,6 @@ describe.skipIf(!process.env.DATABASE_URL)(
         request("/api/discounts/check", adminCookie, {
           variantId,
           quantity: 2,
-          insider: false,
           preorder: true,
           codes: [],
         }),

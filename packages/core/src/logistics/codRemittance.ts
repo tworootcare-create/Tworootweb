@@ -4,7 +4,7 @@ import { writeAuditLog } from "../admin/auditLog";
 import type { AuditActor } from "../admin/types";
 import { toMinorUnits } from "../catalog/helpers";
 import { createLazyLimiter } from "../rateLimit/lazyLimiter";
-import { depsOf, type IthinkDeps } from "./cardShipments";
+import { depsOf, type IthinkDeps } from "./ithinkDeps";
 import { getIthinkRemittances, type IthinkRemittance } from "./ithinkClient";
 
 /**

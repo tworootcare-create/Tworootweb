@@ -58,6 +58,8 @@ docs/          ARCHITECTURE, DATABASE_SCHEMA, OPEN_DECISIONS
 ## Coming soon page rules
 
 - Site mode `WAITLIST` in `SiteSetting` keeps the shop hidden. Changing it is the owner's call.
+- There are no Insiders (owner, 2026-12-22). The launch list is the only signup list. Don't bring back member codes,
+  an Insider discount or "join the movement" copy from the base platform.
 - The page is about the whole brand, never one product (client, 2026-12-21).
 - The page must stay prebuilt (no per-visit database reads) and light: ads send phones on slow networks.
 - Never delay the Meta pixel script: ad landing page views drop at once if it loads late.

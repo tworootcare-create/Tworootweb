@@ -6,7 +6,6 @@ export const campaignSchema = z.object({
   startDate: z.string().max(10),
   expectedShipDate: z.string().max(10).nullable(),
   productIds: z.array(z.string().max(64)).max(200),
-  insiderGiftVariantId: z.string().max(64).nullable(),
   tiers: z
     .array(
       z.object({
@@ -15,7 +14,6 @@ export const campaignSchema = z.object({
         percent: z.number({ error: "Enter the discount." }),
         giftVariantId: z.string().max(64).nullable(),
         giftLabel: z.string().max(60).nullable(),
-        insidersOnly: z.boolean().optional(),
       }),
     )
     .max(5, "Use at most five tiers."),

@@ -48,8 +48,6 @@ function coupon(
 function input(overrides: Partial<PricingInput>): PricingInput {
   return {
     lines: [line({ key: "a" })],
-    insider: null,
-    insiderMode: "BEST",
     coupons: [],
     paymentMethod: null,
     shipping: { freeThreshold: R(999), fee: R(99) },
@@ -111,7 +109,9 @@ describe("priceCart basics", () => {
     const result = priceCart(
       input({
         lines: [line({ key: "a", unitPrice: R(1000) })],
-        insider: { percent: 5 },
+        coupons: [
+          coupon({ id: "five", give: { type: "PERCENTAGE", percent: 5 } }),
+        ],
       }),
     );
     expect(result.merchandiseTotal).toBe(R(950));
@@ -130,7 +130,7 @@ describe("priceCart basics", () => {
   });
 });
 
-describe("Insider discount", () => {
+describe("pre-order discount", () => {
   it("takes the percent off every line, rounded up to whole rupees", () => {
     const result = priceCart(
       input({
@@ -138,16 +138,15 @@ describe("Insider discount", () => {
           line({ key: "a", unitPrice: R(333.33) }),
           line({ key: "b", unitPrice: R(666.67), quantity: 2 }),
         ],
-        insider: { percent: 5 },
+        orderKind: "PREORDER",
+        preorder: { percent: 5, label: "Lap 1" },
       }),
     );
-    expect(result.insiderApplied).toBe(true);
-    const insider = result.discounts[0]!;
+    expect(result.preorderApplied).toBe(true);
+    const lap = result.discounts[0]!;
     // 5% of 1666.67 is 83.33, rounded up to 84 so no price shows paise.
-    expect(insider.amount).toBe(R(84));
-    expect(result.lines.reduce((s, l) => s + l.discount, 0)).toBe(
-      insider.amount,
-    );
+    expect(lap.amount).toBe(R(84));
+    expect(result.lines.reduce((s, l) => s + l.discount, 0)).toBe(lap.amount);
   });
 });
 
@@ -159,11 +158,18 @@ describe("whole-rupee discounts", () => {
     expect(roundDiscountToRupee(47000.0000001)).toBe(R(470));
   });
 
-  it("keeps a whole-rupee price whole after a lap and the Insider %", () => {
+  it("keeps a whole-rupee price whole after a lap and a coupon", () => {
     const result = priceCart(
       input({
         lines: [line({ key: "a", unitPrice: R(4150) })],
-        insider: { percent: 5 },
+        orderKind: "PREORDER",
+        coupons: [
+          coupon({
+            id: "five",
+            appliesTo: "PREORDERS",
+            give: { type: "PERCENTAGE", percent: 5 },
+          }),
+        ],
         preorder: { percent: 8, label: "Lap 3" },
       }),
     );
@@ -341,19 +347,24 @@ describe("coupon conditions", () => {
     const result = priceCart(
       input({
         lines: [line({ key: "a", unitPrice: R(1000) })],
-        insider: { percent: 5 },
-        insiderMode: "ADD",
         coupons: [
+          coupon({
+            id: "flat",
+            give: { type: "FLAT", amount: R(50) },
+            combinableWithCoupons: true,
+            priority: 5,
+          }),
           coupon({
             id: "min1000",
             minOrderValue: R(1000),
+            combinableWithCoupons: true,
           }),
         ],
       }),
     );
-    // With the Insider 5% the cart drops to 950 and the coupon can't apply;
-    // the coupon alone (10%) saves more, so the coupon wins.
-    expect(result.insiderApplied).toBe(false);
+    // After the ₹50 off the cart is 950 and the second coupon can't apply
+    // on top; that coupon alone (10%) saves more, so it wins.
+    expect(result.discounts.map((d) => d.code)).toEqual(["MIN1000"]);
     expect(result.discountTotal).toBe(R(100));
   });
 });
@@ -400,46 +411,8 @@ describe("combining", () => {
         coupons: [a, b],
       }),
     );
-    // Higher priority first: 2000 - 100 = 1900, then 10% = 190.
-    expect(result.discountTotal).toBe(R(290));
-  });
-
-  it("gives the better of Insider and a code that can't combine with it", () => {
-    const small = coupon({
-      id: "small",
-      give: { type: "PERCENTAGE", percent: 3 },
-    });
-    const result = priceCart(
-      input({ insider: { percent: 5 }, coupons: [small] }),
-    );
-    expect(result.insiderApplied).toBe(true);
-    expect(result.rejected[0]?.reason).toBe("NOT_WITH_INSIDER");
-
-    const big = coupon({
-      id: "big",
-      give: { type: "PERCENTAGE", percent: 20 },
-    });
-    const result2 = priceCart(
-      input({ insider: { percent: 5 }, coupons: [big] }),
-    );
-    expect(result2.insiderApplied).toBe(false);
-    expect(result2.insiderBlockedBy).toBe("BIG");
-    expect(result2.discountTotal).toBe(R(200));
-  });
-
-  it("adds Insider and a code together in ADD mode (5% + 10% = 15%)", () => {
-    const ok = coupon({ id: "ok" });
-    const result = priceCart(
-      input({
-        lines: [line({ key: "x", unitPrice: R(2000) })],
-        insider: { percent: 5 },
-        insiderMode: "ADD",
-        coupons: [ok],
-      }),
-    );
-    // Both on the original 2000: 100 + 200.
+    // Higher priority first: 100 off, then 10% of the original 2000 (200).
     expect(result.discountTotal).toBe(R(300));
-    expect(result.insiderApplied).toBe(true);
   });
 
   it("picks the best automatic offer when they can't combine", () => {
@@ -472,11 +445,12 @@ describe("combining", () => {
           line({ key: "a", unitPrice: R(1299), quantity: 3 }),
           line({ key: "b", unitPrice: R(449.5), quantity: 1 }),
         ],
-        insider: { percent: 7 },
-        insiderMode: "ADD",
+        orderKind: "PREORDER",
+        preorder: { percent: 7, label: "Lap 2" },
         coupons: [
           coupon({
             id: "c",
+            appliesTo: "PREORDERS",
             give: { type: "PERCENTAGE", percent: 13 },
           }),
         ],
@@ -501,51 +475,24 @@ describe("combining", () => {
 describe("pre-orders", () => {
   const tier = { percent: 15, label: "Tier 1, 15% off" };
 
-  it("adds the tier and Insider percentages in ADD mode (15% + 5% = 20%)", () => {
+  it("adds the tier and a coupon on the original price (15% + 5% = 20%)", () => {
     const result = priceCart(
       input({
         lines: [line({ key: "x", unitPrice: R(4000) })],
         orderKind: "PREORDER",
         preorder: tier,
-        insider: { percent: 5 },
-        insiderMode: "ADD",
+        coupons: [
+          coupon({
+            id: "five",
+            appliesTo: "PREORDERS",
+            give: { type: "PERCENTAGE", percent: 5 },
+          }),
+        ],
       }),
     );
     expect(result.preorderApplied).toBe(true);
-    expect(result.insiderApplied).toBe(true);
     expect(result.discountTotal).toBe(R(800));
-    expect(result.discounts.map((d) => d.kind)).toEqual([
-      "PREORDER",
-      "INSIDER",
-    ]);
-  });
-
-  it("gives only the bigger one in BEST mode", () => {
-    const small = priceCart(
-      input({
-        lines: [line({ key: "x", unitPrice: R(4000) })],
-        orderKind: "PREORDER",
-        preorder: tier,
-        insider: { percent: 5 },
-        insiderMode: "BEST",
-      }),
-    );
-    expect(small.preorderApplied).toBe(true);
-    expect(small.insiderApplied).toBe(false);
-    expect(small.discountTotal).toBe(R(600));
-
-    const big = priceCart(
-      input({
-        lines: [line({ key: "x", unitPrice: R(4000) })],
-        orderKind: "PREORDER",
-        preorder: { percent: 8, label: "Tier 3" },
-        insider: { percent: 10 },
-        insiderMode: "BEST",
-      }),
-    );
-    expect(big.preorderApplied).toBe(false);
-    expect(big.insiderApplied).toBe(true);
-    expect(big.discountTotal).toBe(R(400));
+    expect(result.discounts.map((d) => d.kind)).toEqual(["PREORDER", "COUPON"]);
   });
 
   it("refuses coupons not set for pre-orders, and pre-order coupons on normal orders", () => {
@@ -588,19 +535,12 @@ describe("free items and credits", () => {
       },
     });
 
-  it("lists a free item at no charge and keeps it with the Insider discount in BEST mode", () => {
-    const result = priceCart(
-      input({
-        insider: { percent: 5 },
-        insiderMode: "BEST",
-        coupons: [socks(true)],
-      }),
-    );
-    expect(result.insiderApplied).toBe(true);
+  it("lists a free item at no charge", () => {
+    const result = priceCart(input({ coupons: [socks(true)] }));
     expect(result.freeItems).toMatchObject([
       { variantId: "v-socks", quantity: 1, available: true },
     ]);
-    expect(result.discountTotal).toBe(R(50));
+    expect(result.discountTotal).toBe(0);
   });
 
   it("counts a free item's value when picking between offers that can't combine", () => {
@@ -616,7 +556,7 @@ describe("free items and credits", () => {
     expect(result.rejected).toEqual([]);
   });
 
-  it("lets a personal credit go with any coupon and the Insider discount", () => {
+  it("lets a personal credit go with any coupon", () => {
     const credit = coupon({
       id: "credit",
       isCredit: true,
@@ -630,8 +570,6 @@ describe("free items and credits", () => {
     const result = priceCart(
       input({
         lines: [line({ key: "x", unitPrice: R(3000) })],
-        insider: { percent: 5 },
-        insiderMode: "BEST",
         coupons: [credit, pct],
       }),
     );
@@ -639,6 +577,5 @@ describe("free items and credits", () => {
       "CREDIT",
       "PCT",
     ]);
-    expect(result.insiderApplied).toBe(false);
   });
 });

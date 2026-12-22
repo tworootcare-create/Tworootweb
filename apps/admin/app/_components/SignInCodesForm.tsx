@@ -75,7 +75,7 @@ export function SignInCodesForm({
       <form onSubmit={save} className="flex flex-col gap-4">
         <FormBar
           title="Sign-in codes"
-          description="Turn a way off if it is failing. Shoppers only see the ways that are on. With both phone ways off, people with a mobile number or Insider ID are asked to sign in with their email."
+          description="Turn a way off if it is failing. Shoppers only see the ways that are on. With both phone ways off, people with a mobile number are asked to sign in with their email."
           dirty={dirty}
           saving={saving}
           canSave={canManage && !noneOn}

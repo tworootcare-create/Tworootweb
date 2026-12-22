@@ -13,15 +13,17 @@ const gupshup = {
   templates: [
     {
       id: "tpl-test",
-      elementName: "pp_insider_code",
+      elementName: "pp_order_cancelled",
       category: "UTILITY",
       status: "APPROVED",
       templateType: "TEXT",
-      containerMeta: JSON.stringify({ data: "Hi {{1}}, code {{2}}" }),
+      containerMeta: JSON.stringify({
+        data: "Hi {{1}}, order {{2}} is cancelled",
+      }),
     },
     {
       id: "tpl-pending",
-      elementName: "pp_insider_v3",
+      elementName: "pp_order_cancelled_v3",
       category: "UTILITY",
       status: "PENDING",
       templateType: "TEXT",
@@ -70,7 +72,7 @@ describe.skipIf(!process.env.DATABASE_URL)(
           : realFetch(url, init),
       );
       saved = await prisma.whatsAppTemplate.findUnique({
-        where: { purpose: "INSIDER_CODE" },
+        where: { purpose: "ORDER_CANCELLED" },
       });
       plainCookie = await makeStaff(
         `test-wa-staff-${crypto.randomUUID()}@example.com`,
@@ -84,7 +86,7 @@ describe.skipIf(!process.env.DATABASE_URL)(
       vi.unstubAllEnvs();
       vi.unstubAllGlobals();
       await prisma.whatsAppTemplate.deleteMany({
-        where: { purpose: "INSIDER_CODE" },
+        where: { purpose: "ORDER_CANCELLED" },
       });
       if (saved) await prisma.whatsAppTemplate.create({ data: saved });
       await prisma.auditLog.deleteMany({
@@ -94,11 +96,11 @@ describe.skipIf(!process.env.DATABASE_URL)(
     });
 
     const body = {
-      purpose: "INSIDER_CODE",
+      purpose: "ORDER_CANCELLED",
       gupshupTemplateId: "tpl-test",
-      templateName: "pp_insider_code",
+      templateName: "pp_order_cancelled",
       language: "en",
-      variables: ["firstName", "insiderCode", "addressToken"],
+      variables: ["firstName", "orderNumber"],
       headerType: "NONE",
       headerImageUrl: null,
       previewText: "Hi {{1}}",
@@ -120,7 +122,7 @@ describe.skipIf(!process.env.DATABASE_URL)(
       const response = await save(adminCookie, body);
       expect(response.status).toBe(200);
       const row = await prisma.whatsAppTemplate.findUniqueOrThrow({
-        where: { purpose: "INSIDER_CODE" },
+        where: { purpose: "ORDER_CANCELLED" },
       });
       expect(row.gupshupTemplateId).toBe("tpl-test");
       expect(row.isActive).toBe(false);
@@ -153,7 +155,7 @@ describe.skipIf(!process.env.DATABASE_URL)(
         new Request("http://localhost/api/whatsapp/templates", {
           method: "PATCH",
           headers: { cookie, "Content-Type": "application/json" },
-          body: JSON.stringify({ purpose: "INSIDER_CODE", isActive }),
+          body: JSON.stringify({ purpose: "ORDER_CANCELLED", isActive }),
         }),
       );
     }
@@ -184,13 +186,13 @@ describe.skipIf(!process.env.DATABASE_URL)(
       await save(adminCookie, body);
       expect((await toggle(adminCookie, true)).status).toBe(200);
       let row = await prisma.whatsAppTemplate.findUniqueOrThrow({
-        where: { purpose: "INSIDER_CODE" },
+        where: { purpose: "ORDER_CANCELLED" },
       });
       expect(row.isActive).toBe(true);
       expect(row.variables).toEqual(body.variables);
       expect((await toggle(adminCookie, false)).status).toBe(200);
       row = await prisma.whatsAppTemplate.findUniqueOrThrow({
-        where: { purpose: "INSIDER_CODE" },
+        where: { purpose: "ORDER_CANCELLED" },
       });
       expect(row.isActive).toBe(false);
     });
@@ -213,7 +215,7 @@ describe.skipIf(!process.env.DATABASE_URL)(
       const { GET } = await import("./templates/gupshup/route");
       const response = await GET(
         new Request(
-          "http://localhost/api/whatsapp/templates/gupshup?purpose=INSIDER_CODE",
+          "http://localhost/api/whatsapp/templates/gupshup?purpose=ORDER_CANCELLED",
           { headers: { cookie: adminCookie } },
         ),
       );

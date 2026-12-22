@@ -1,10 +1,6 @@
 import { priceCart } from "../pricing/engine";
-import {
-  getInsiderDefaultPercent,
-  getInsiderStackMode,
-} from "../insiders/insiderTiers";
 import { getStorefront } from "../preorders/storefront";
-import { lapPricingFor, liveTier } from "../preorders/campaign";
+import { liveTier } from "../preorders/campaign";
 import { listShopOffers } from "../commerce/couponEligibility";
 import { prisma } from "@palmpocket/database";
 import type { ProductListItem } from "./types";
@@ -24,15 +20,6 @@ export interface DisplayPrice {
   selling: number;
   /** Whole percent off the MRP, or 0. */
   percentOff: number;
-  /** Paise: what an Insider pays today (equal to selling when no extra). */
-  insider: number;
-  insiderPercent: number;
-  /**
-   * Why Insiders pay less, for the line under the price: "Insider week, 20%
-   * off" while the Insider week lap runs (the lap is their whole discount),
-   * otherwise "extra 5% off for Palm & Pocket Insiders". Null when it's the same.
-   */
-  insiderNote: string | null;
 }
 
 export interface PricedItem {
@@ -45,8 +32,8 @@ export interface PricedItem {
 }
 
 /**
- * Loads what shop prices depend on once (storefront state, Insider percent,
- * automatic offers) and returns a function that prices one item with the
+ * Loads what shop prices depend on once (storefront state and automatic
+ * offers) and returns a function that prices one item with the
  * same engine as the bag. Owner, 2026-12-10: a product has one price (MRP);
  * every discount is set on Coupons and discounts, so shop prices come from
  * here and never from a second price field.
@@ -54,10 +41,8 @@ export interface PricedItem {
 export async function loadShopPricing(): Promise<
   (item: PricedItem) => DisplayPrice
 > {
-  const [storefront, insiderPercent, insiderMode, offers] = await Promise.all([
+  const [storefront, offers] = await Promise.all([
     getStorefront(),
-    getInsiderDefaultPercent(),
-    getInsiderStackMode(),
     listShopOffers(),
   ]);
   const campaign = storefront.campaign;
@@ -68,57 +53,33 @@ export async function loadShopPricing(): Promise<
       campaign.productIds.includes(item.productId)
         ? liveTier(campaign)
         : null;
-    const goods = (insider: boolean) => {
-      const lap = lapPricingFor(tier, insider);
-      return priceCart({
-        lines: [
-          {
-            key: item.key,
-            productId: item.productId,
-            categoryId: item.categoryId,
-            unitPrice: item.priceMinorUnits,
-            compareAtPrice: item.compareAtPriceMinorUnits,
-            quantity: 1,
-          },
-        ],
-        insider:
-          insider && lap.insiderExtra && insiderPercent > 0
-            ? { percent: insiderPercent }
-            : null,
-        insiderMode,
-        orderKind: tier ? "PREORDER" : "STANDARD",
-        preorder:
-          tier && lap.lapApplies
-            ? { percent: tier.percent, label: tier.label }
-            : null,
-        coupons: insider ? offers.insiders : offers.everyone,
-        paymentMethod: "RAZORPAY",
-        shipping: { freeThreshold: 0, fee: 0 },
-        codFee: 0,
-      }).merchandiseTotal;
-    };
-    const selling = goods(false);
-    const insider = Math.min(selling, goods(true));
+    const selling = priceCart({
+      lines: [
+        {
+          key: item.key,
+          productId: item.productId,
+          categoryId: item.categoryId,
+          unitPrice: item.priceMinorUnits,
+          compareAtPrice: item.compareAtPriceMinorUnits,
+          quantity: 1,
+        },
+      ],
+      orderKind: tier ? "PREORDER" : "STANDARD",
+      preorder: tier ? { percent: tier.percent, label: tier.label } : null,
+      coupons: offers,
+      paymentMethod: "RAZORPAY",
+      shipping: { freeThreshold: 0, fee: 0 },
+      codFee: 0,
+    }).merchandiseTotal;
     const base = Math.max(
       item.priceMinorUnits,
       item.compareAtPriceMinorUnits ?? 0,
     );
     const mrp = base > selling ? base : null;
-    const insiderNote =
-      insider >= selling
-        ? null
-        : tier?.insidersOnly
-          ? `${tier.label}, ${Math.round(((base - insider) / base) * 100)}% off`
-          : insiderPercent > 0
-            ? `extra ${insiderPercent}% off for Palm & Pocket Insiders`
-            : null;
     return {
       mrp,
       selling,
       percentOff: mrp ? Math.round(((mrp - selling) / mrp) * 100) : 0,
-      insider,
-      insiderPercent,
-      insiderNote,
     };
   };
 }

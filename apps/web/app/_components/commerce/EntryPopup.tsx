@@ -14,7 +14,6 @@ import { usePreorderStatus } from "../preorder/usePreorderStatus";
 const SEEN_KEY = "pp_entry_seen_visit";
 const SKIP_PREFIXES = [
   "/ontheway",
-  "/insider",
   "/privacy",
   "/terms",
   "/checkout",
@@ -113,7 +112,7 @@ export function EntryPopup() {
               Good to see you.
             </h2>
             <p className="font-grotesk text-[length:max(0.875rem,12px)] leading-[1.5]">
-              Sign in for faster checkout and your Insider discount.
+              Sign in for faster checkout and your order history.
             </p>
             <div className="flex flex-col gap-2 pt-2">
               <button

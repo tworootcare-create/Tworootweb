@@ -20,7 +20,7 @@ describe.skipIf(!process.env.DATABASE_URL)(
   "admin Email sending (integration)",
   () => {
     let actor: { staffUserId: string };
-    const insiderIds: string[] = [];
+    const customerIds: string[] = [];
     const subscriberIds: string[] = [];
     const campaignIds: string[] = [];
     const batches: { to: string; subject: string; html: string }[][] = [];
@@ -55,30 +55,24 @@ describe.skipIf(!process.env.DATABASE_URL)(
           })
         ).id,
       };
-      for (const [name, code] of [
-        ["ana", "PAL9" + String(Date.now()).slice(-3)],
-        ["ben", null],
-      ] as const) {
-        const row = await prisma.waitlistEntry.create({
+      for (const name of ["ana", "ben", "cat"]) {
+        const sub = await prisma.newsletterSubscriber.create({
           data: {
-            fullName: `${name} Test`,
             email: addr(name),
-            phone: `+9199${String(Date.now()).slice(-6)}${name === "ana" ? 1 : 2}`,
+            source: "test",
             consentVersion: "test",
-            insiderCode: code,
+            consentedAt: new Date(),
           },
         });
-        insiderIds.push(row.id);
+        subscriberIds.push(sub.id);
       }
-      const sub = await prisma.newsletterSubscriber.create({
-        data: {
-          email: addr("cat"),
-          source: "test",
-          consentVersion: "test",
-          consentedAt: new Date(),
-        },
-      });
-      subscriberIds.push(sub.id);
+      // Two of them also have an account, which gives the name.
+      for (const name of ["ana", "ben"]) {
+        const customer = await prisma.customer.create({
+          data: { name: `${name} Test`, email: addr(name) },
+        });
+        customerIds.push(customer.id);
+      }
     });
 
     afterAll(async () => {
@@ -91,8 +85,8 @@ describe.skipIf(!process.env.DATABASE_URL)(
       await prisma.emailSuppression.deleteMany({
         where: { email: { startsWith: TAG } },
       });
-      await prisma.waitlistEntry.deleteMany({
-        where: { id: { in: insiderIds } },
+      await prisma.customer.deleteMany({
+        where: { id: { in: customerIds } },
       });
       await prisma.newsletterSubscriber.deleteMany({
         where: { id: { in: subscriberIds } },
@@ -104,18 +98,13 @@ describe.skipIf(!process.env.DATABASE_URL)(
       keys: [addr("ana"), addr("ben"), addr("cat").toUpperCase()],
     };
 
-    it("plans, sends once per person, and skips anyone without a needed code", async () => {
-      const html = "<p>Hi {{first_name}}, your code is {{insider_code}}</p>";
-      const plan = await planEmailCampaign({
-        selection,
-        kind: "MARKETING",
-        html,
-        subject: "Hello",
-      });
+    it("plans, fills names and sends once per person", async () => {
+      const html = "<p>Hi {{first_name}}, this is {{full_name}}</p>";
+      const plan = await planEmailCampaign({ selection, kind: "MARKETING" });
       expect(plan.matched).toBe(3);
-      // ben has no code, cat is a subscriber without one.
-      expect(plan.missingValue).toBe(2);
-      expect(plan.keys).toEqual([addr("ana")]);
+      expect(plan.keys.sort()).toEqual(
+        [addr("ana"), addr("ben"), addr("cat")].sort(),
+      );
 
       const campaign = await createEmailCampaign(
         {
@@ -131,15 +120,19 @@ describe.skipIf(!process.env.DATABASE_URL)(
       campaignIds.push(campaign.id);
       const first = await sendEmailCampaignBatch(
         campaign.id,
-        [...plan.keys, addr("ben")],
+        [addr("ana")],
         ctx,
       );
-      expect(first).toEqual({ sent: 1, failed: 0, skipped: 1 });
+      expect(first).toEqual({ sent: 1, failed: 0, skipped: 0 });
       expect(batches.at(-1)?.[0]?.subject).toBe("Hello ana");
-      expect(batches.at(-1)?.[0]?.html).toContain("your code is PAL9");
-      // A repeated batch (two tabs, a retry) sends nothing new.
-      const again = await sendEmailCampaignBatch(campaign.id, plan.keys, ctx);
-      expect(again).toEqual({ sent: 0, failed: 0, skipped: 1 });
+      expect(batches.at(-1)?.[0]?.html).toContain("this is ana Test");
+      // A repeated batch (two tabs, a retry) sends only what is new.
+      const again = await sendEmailCampaignBatch(
+        campaign.id,
+        [addr("ana"), addr("ben")],
+        ctx,
+      );
+      expect(again).toEqual({ sent: 1, failed: 0, skipped: 1 });
     });
 
     it("marks a failed batch and lets it be sent again", async () => {
@@ -179,28 +172,17 @@ describe.skipIf(!process.env.DATABASE_URL)(
         "INVALID",
       );
       expect(await unsubscribeEmailAddress(token, SECRET)).toBe("DONE");
-      const entry = await prisma.waitlistEntry.findUniqueOrThrow({
-        where: { id: insiderIds[0] },
+      const entry = await prisma.newsletterSubscriber.findUniqueOrThrow({
+        where: { id: subscriberIds[0] },
       });
       expect(entry.unsubscribedAt).not.toBeNull();
 
-      const offers = await planEmailCampaign({
-        selection,
-        kind: "MARKETING",
-        html: "<p>Hi</p>",
-        subject: "x",
-      });
+      const offers = await planEmailCampaign({ selection, kind: "MARKETING" });
       expect(offers.keys).not.toContain(addr("ana"));
       expect(offers.unsubscribed).toBe(1);
-      const service = await planEmailCampaign({
-        selection,
-        kind: "SERVICE",
-        html: "<p>Hi</p>",
-        subject: "x",
-      });
-      expect(service.keys).toContain(addr("ana"));
-      // A subscriber alone hasn't bought: no service emails.
-      expect(service.keys).not.toContain(addr("cat"));
+      // Nobody here has bought, so no emails about orders either.
+      const service = await planEmailCampaign({ selection, kind: "SERVICE" });
+      expect(service.keys).toEqual([]);
     });
   },
 );

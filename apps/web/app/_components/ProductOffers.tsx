@@ -10,8 +10,7 @@ import { track } from "../../lib/analytics/track";
 // "Offers & gifts" on the product page (owner, 2026-12-14, from a Nykaa
 // reference; no Figma frame, layout approved in chat): compact cards, no
 // details box. The lap's gift reads like the bag's gift line (photo,
-// product name, Free), Insider gifts show locked for everyone, and codes
-// staff chose to show have a Copy button.
+// product name, Free), and codes staff chose to show have a Copy button.
 
 function CouponIcon({ className = "" }: { className?: string }) {
   return (
@@ -27,24 +26,6 @@ function CouponIcon({ className = "" }: { className?: string }) {
     >
       <path d="M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4z" />
       <path d="M9 15l6-6M9.5 9.5h.01M14.5 14.5h.01" />
-    </svg>
-  );
-}
-
-function LockIcon({ className = "" }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.8}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-      aria-hidden
-    >
-      <rect x="5" y="11" width="14" height="10" rx="2" />
-      <path d="M8 11V8a4 4 0 0 1 8 0v3" />
     </svg>
   );
 }
@@ -98,12 +79,6 @@ function OfferCard({
           <span className="rounded-full bg-brand-green px-1.5 py-px font-grotesk text-[length:max(0.5625rem,9px)] font-bold uppercase tracking-[0.06em]">
             {offer.tag}
           </span>
-          {offer.locked ? (
-            <span className="flex items-center gap-0.5 font-grotesk text-[length:max(0.625rem,9px)] text-brand-blue/80">
-              <LockIcon className="size-3" />
-              {offer.locked}
-            </span>
-          ) : null}
           {offer.code ? (
             <button
               type="button"

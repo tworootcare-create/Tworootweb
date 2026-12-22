@@ -8,11 +8,7 @@ import {
 } from "../commerce/couponEligibility";
 import { getStoreSettings } from "../commerce/storeSettings";
 import { variantLabelOf } from "../commerce/variantLabel";
-import {
-  getInsiderDefaultPercent,
-  getInsiderStackMode,
-} from "../insiders/insiderTiers";
-import { normalizeCode } from "../insiders/insiderCode";
+import { normalizeCode } from "../commerce/couponCode";
 import {
   priceCart,
   type PricingCoupon,
@@ -22,8 +18,7 @@ import { getPreorderCampaignForAdmin, liveTier } from "./campaign";
 
 /**
  * The admin price checker: "what would this customer pay?" for one product,
- * with or without the Insider discount, as a normal order or a pre-order,
- * with any codes. Same engine as checkout. Codes are looked up as they are
+ * as a normal order or a pre-order, with any codes. Same engine as checkout. Codes are looked up as they are
  * (paused, ended or limited ones still show), so staff can try a coupon
  * before switching it on; who the coupon is for is not checked.
  */
@@ -31,7 +26,6 @@ import { getPreorderCampaignForAdmin, liveTier } from "./campaign";
 export interface PriceCheckInput {
   variantId: string;
   quantity: number;
-  insider: boolean;
   preorder: boolean;
   codes: string[];
 }
@@ -40,8 +34,6 @@ export type PriceCheckResult =
   | {
       ok: true;
       productName: string;
-      insiderPercent: number;
-      insiderMode: "ADD" | "BEST";
       tier: { label: string; percent: number } | null;
       pricing: PricingResult;
       unknownCodes: string[];
@@ -58,10 +50,8 @@ export async function checkPrice(
   });
   if (!variant) return { ok: false, reason: "NOT_FOUND" };
 
-  const [settings, insiderMode, insiderPercent, campaign] = await Promise.all([
+  const [settings, campaign] = await Promise.all([
     getStoreSettings(),
-    getInsiderStackMode(),
-    getInsiderDefaultPercent(),
     input.preorder ? getPreorderCampaignForAdmin() : Promise.resolve(null),
   ]);
   if (input.preorder && (!campaign || campaign.tiers.length === 0))
@@ -116,8 +106,6 @@ export async function checkPrice(
         quantity: input.quantity,
       },
     ],
-    insider: input.insider ? { percent: insiderPercent } : null,
-    insiderMode,
     orderKind: input.preorder ? "PREORDER" : "STANDARD",
     preorder: tier
       ? { percent: tier.percent, label: `${tier.label}, ${tier.percent}% off` }
@@ -137,8 +125,6 @@ export async function checkPrice(
     productName: label
       ? `${variant.product.name} (${label})`
       : variant.product.name,
-    insiderPercent,
-    insiderMode,
     tier: tier ? { label: tier.label, percent: tier.percent } : null,
     pricing,
     unknownCodes: codes.filter((c) => !found.has(c)),

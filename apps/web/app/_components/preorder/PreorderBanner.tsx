@@ -8,8 +8,7 @@ import { lapDates, usePreorderStatus } from "./usePreorderStatus";
 
 // The slim pre-order ribbon (owner's "StickyRibbon slim v2" reference,
 // 2026-12-11; replaces the Figma lap cards, which were too tall): under the
-// header, pinned while scrolling. Left: the live lap's offer, and "+N% extra
-// for Insiders" in laps open to everyone. Right: the lap's dates and the laps
+// header, pinned while scrolling. Left: the live lap's offer. Right: the lap's dates and the laps
 // as dots with each lap's start day and % off (on phones in a row of their
 // own under the offer, owner 2026-12-12). Palm & Pocket's own fonts, no green dot. Tapping it opens the shop.
 
@@ -24,18 +23,14 @@ export function PreorderBanner({
   const live = status.tiers[status.liveIndex];
   if (!live) return null;
   const gift = giftParts(live.giftLabel);
-  const insiderExtra =
-    !live.insidersOnly && status.insiderPercent > 0
-      ? status.insiderPercent
-      : null;
-  const offer = `${live.percent}% off${gift ? ` + ${gift.text}` : ""}${live.insidersOnly ? " for Insiders" : ""}`;
+  const offer = `${live.percent}% off${gift ? ` + ${gift.text}` : ""}`;
 
   return (
     <div className="sticky top-0 z-40 w-full bg-brand-green py-2">
       <Link
         href="/collection/all"
         onClick={() => track("preorder_banner_clicked", { tier: live.label })}
-        aria-label={`Pre-orders are live. ${live.label}, ${lapDates(live)}: ${offer}.${insiderExtra ? ` Insiders get ${insiderExtra}% extra.` : ""}`}
+        aria-label={`Pre-orders are live. ${live.label}, ${lapDates(live)}: ${offer}.`}
         className="mx-auto flex w-[calc(100%-2rem)] max-w-[85rem] flex-col gap-2.5 desk:flex-row desk:items-center desk:justify-between rounded-[1.25rem] bg-brand-blue px-4 py-2.5 text-brand-beige desk:w-[calc(100%-5rem)] desk:gap-8 desk:rounded-[1.75rem] desk:px-7 desk:py-3.5"
       >
         <span className="flex min-w-0 flex-col gap-1">
@@ -55,11 +50,6 @@ export function PreorderBanner({
               ) : null}
             </span>
           </span>
-          {insiderExtra ? (
-            <span className="w-fit rounded-md bg-brand-purple px-2 py-0.5 font-grotesk text-[length:max(0.6875rem,10px)] text-brand-blue">
-              +{insiderExtra}% extra for Insiders
-            </span>
-          ) : null}
         </span>
 
         <span className="hidden shrink-0 flex-col items-end gap-1.5 desk:flex">

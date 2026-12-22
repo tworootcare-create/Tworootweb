@@ -11,7 +11,7 @@ describe("new order alert", () => {
       { name: "Gift box", variant: "", quantity: 1, total: 0, free: true },
     ],
     subtotal: 235000,
-    discounts: [{ label: "Insider week, 20% off", amount: 47000 }],
+    discounts: [{ label: "Launch week, 20% off", amount: 47000 }],
     shippingFee: 0,
     codFee: 0,
     total: 188000,

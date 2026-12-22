@@ -11,7 +11,7 @@ import type { AuditActor } from "../admin/types";
 import { toMinorUnits } from "../catalog/helpers";
 import { isValidEmail } from "../validation/email";
 import { validatePhone } from "../validation/phone";
-import { isInsiderCodeFormat, normalizeCode } from "../insiders/insiderCode";
+import { normalizeCode } from "./couponCode";
 import {
   priceCart,
   type DiscountGive,
@@ -110,9 +110,6 @@ export function validateCouponDraft(draft: CouponDraft): DraftErrors {
   const code = normalizeCode(draft.code);
   if (!CODE.test(code))
     errors.code = "Use 3 to 30 letters, numbers or dashes, no spaces.";
-  else if (isInsiderCodeFormat(code))
-    errors.code =
-      "Codes like PAL1234 are kept for Insider codes. Pick another.";
 
   const give = draft.give;
   if (
@@ -723,8 +720,6 @@ export function previewCoupon(
   };
   const result = priceCart({
     lines,
-    insider: null,
-    insiderMode: "ADD",
     coupons: [coupon],
     paymentMethod: null,
     shipping,

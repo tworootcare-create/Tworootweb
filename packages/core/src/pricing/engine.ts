@@ -7,19 +7,15 @@
  * Order of work:
  * 1. Each line starts at its selling price (GST inclusive) times quantity.
  * 2. The pre-order tier discount, on a pre-order.
- * 3. The Insider discount, if the customer is an Insider. `insiderMode` says
- *    how it works with the other offers: ADD (percentages add up on the
- *    original price, so 15% + 5% = 20%) or BEST (the Insider discount or the
- *    other offers, whichever saves more; free delivery, free items and
- *    personal credits still go with it).
- * 4. Item-level coupons (categories or products), then cart-level coupons,
+ * 3. Item-level coupons (categories or products), then cart-level coupons,
  *    each by priority. A coupon's minimum cart value is checked against the
- *    cart after the discounts before it. In ADD mode percentage coupons are
- *    also worked out on the original price.
- * 5. Each coupon's maximum applies to that coupon alone.
- * 6. Free items (free item coupons) are listed at ₹0, counted at their value
+ *    cart after the discounts before it. Percentages add up on the original
+ *    price (15% + 5% = 20%), so a percentage coupon is worked out on the
+ *    original price too.
+ * 4. Each coupon's maximum applies to that coupon alone.
+ * 5. Free items (free item coupons) are listed at ₹0, counted at their value
  *    when choosing the best combination.
- * 7. Delivery and COD fees are added last and never discounted, except that
+ * 6. Delivery and COD fees are added last and never discounted, except that
  *    a free-delivery coupon removes the delivery fee.
  *
  * When codes can't all be used together, the engine tries every allowed
@@ -44,7 +40,6 @@ export type DiscountGive =
       available: boolean;
     };
 
-export type InsiderMode = "ADD" | "BEST";
 export type OrderKindForPricing = "STANDARD" | "PREORDER";
 
 export interface PricingLine {
@@ -87,8 +82,6 @@ export interface PricingCoupon {
 
 export interface PricingInput {
   lines: readonly PricingLine[];
-  insider: { percent: number } | null;
-  insiderMode: InsiderMode;
   /** Normal order or pre-order. Missing means a normal order. */
   orderKind?: OrderKindForPricing;
   /** The pre-order tier discount, on every line of a pre-order. */
@@ -119,7 +112,7 @@ export interface FreeItem {
 }
 
 export interface AppliedDiscount {
-  kind: "INSIDER" | "COUPON" | "PREORDER";
+  kind: "COUPON" | "PREORDER";
   couponId: string | null;
   code: string | null;
   label: string;
@@ -136,7 +129,6 @@ export type CouponRejectionReason =
   | "MIN_ITEMS"
   | "NO_ELIGIBLE_ITEMS"
   | "PREPAID_ONLY"
-  | "NOT_WITH_INSIDER"
   | "NOT_WITH_COUPON"
   | "NOT_FOR_PREORDERS"
   | "PREORDERS_ONLY"
@@ -166,9 +158,6 @@ export interface PricingResult {
   total: number;
   /** Paise still to add for free delivery, 0 when already free. */
   freeShippingRemaining: number;
-  insiderApplied: boolean;
-  /** Insider was available but a code that can't be combined saved more. */
-  insiderBlockedBy: string | null;
   preorderApplied: boolean;
   /** Free items from free item coupons (available or not). */
   freeItems: FreeItem[];
@@ -274,7 +263,6 @@ function couponDiscount(
   lines: readonly PricingLine[],
   remaining: Remaining,
   eligible: Set<string>,
-  percentOnOriginal: boolean,
 ): Record<string, number> {
   const eligibleLines = lines.filter((line) => eligible.has(line.key));
   const values = eligibleLines.map((line) => ({
@@ -282,14 +270,12 @@ function couponDiscount(
     value: remaining.get(line.key) ?? 0,
   }));
   const base = values.reduce((sum, v) => sum + v.value, 0);
-  // ADD mode: percentages are worked out on the original price, so they add
-  // up (15% + 5% = 20%). Never more than what is left, though.
-  const percentBase = percentOnOriginal
-    ? eligibleLines.reduce(
-        (sum, line) => sum + line.unitPrice * line.quantity,
-        0,
-      )
-    : base;
+  // Percentages are worked out on the original price, so they add up
+  // (15% + 5% = 20%). Never more than what is left, though.
+  const percentBase = eligibleLines.reduce(
+    (sum, line) => sum + line.unitPrice * line.quantity,
+    0,
+  );
   const give = coupon.give;
 
   let amount = 0;
@@ -345,7 +331,6 @@ function couponDiscount(
 }
 
 interface Scenario {
-  insider: boolean;
   coupons: PricingCoupon[];
 }
 
@@ -379,7 +364,6 @@ function runScenario(input: PricingInput, scenario: Scenario): ScenarioResult {
   const failed: PricingCoupon[] = [];
   let freeShipping = false;
   let freeItemValue = 0;
-  const addMode = input.insiderMode === "ADD";
   const original = input.lines.reduce(
     (sum, line) => sum + line.unitPrice * line.quantity,
     0,
@@ -391,25 +375,22 @@ function runScenario(input: PricingInput, scenario: Scenario): ScenarioResult {
     }
   };
 
-  /** A percentage off every line; in ADD mode on the original price. */
+  /** A percentage off every line, worked out on the original price. */
   const percentOff = (percent: number): Record<string, number> => {
     const values = input.lines.map((line) => ({
       key: line.key,
       value: remaining.get(line.key) ?? 0,
     }));
     const left = values.reduce((sum, v) => sum + v.value, 0);
-    const base = addMode ? original : left;
     return allocate(
-      Math.min(left, roundDiscountToRupee((base * percent) / 100)),
+      Math.min(left, roundDiscountToRupee((original * percent) / 100)),
       values,
     );
   };
   const total = (perLine: Record<string, number>) =>
     Object.values(perLine).reduce((sum, v) => sum + v, 0);
 
-  // BEST mode: with the Insider discount on, the pre-order discount is off
-  // (the engine also tries it the other way round and keeps the better one).
-  const preorderOn = Boolean(input.preorder) && !(scenario.insider && !addMode);
+  const preorderOn = Boolean(input.preorder);
   if (preorderOn && input.preorder) {
     const perLine = percentOff(input.preorder.percent);
     apply(perLine);
@@ -418,20 +399,6 @@ function runScenario(input: PricingInput, scenario: Scenario): ScenarioResult {
       couponId: null,
       code: null,
       label: input.preorder.label,
-      amount: total(perLine),
-      freeShipping: false,
-      perLine,
-    });
-  }
-
-  if (scenario.insider && input.insider) {
-    const perLine = percentOff(input.insider.percent);
-    apply(perLine);
-    discounts.push({
-      kind: "INSIDER",
-      couponId: null,
-      code: null,
-      label: `Insider ${input.insider.percent}% off`,
       amount: total(perLine),
       freeShipping: false,
       perLine,
@@ -481,13 +448,7 @@ function runScenario(input: PricingInput, scenario: Scenario): ScenarioResult {
       });
       continue;
     }
-    const perLine = couponDiscount(
-      coupon,
-      input.lines,
-      remaining,
-      eligible,
-      addMode,
-    );
+    const perLine = couponDiscount(coupon, input.lines, remaining, eligible);
     const amount = Object.values(perLine).reduce((sum, v) => sum + v, 0);
     if (amount <= 0) {
       failed.push(coupon);
@@ -527,24 +488,8 @@ function shippingFor(
   return freeShipping ? { fee: 0, saved: due } : { fee: due, saved: 0 };
 }
 
-/** Takes money off the goods (not free delivery, a free item or a credit). */
-function takesMoneyOff(coupon: PricingCoupon): boolean {
-  return (
-    !coupon.isCredit &&
-    coupon.give.type !== "FREE_SHIPPING" &&
-    coupon.give.type !== "FREE_ITEM"
-  );
-}
-
-/** Whether the Insider discount can go with this coupon. */
-function goesWithInsider(coupon: PricingCoupon, mode: InsiderMode): boolean {
-  return mode === "ADD" || !takesMoneyOff(coupon);
-}
-
-function compatible(scenario: Scenario, mode: InsiderMode): boolean {
+function compatible(scenario: Scenario): boolean {
   const { coupons } = scenario;
-  if (scenario.insider && coupons.some((c) => !goesWithInsider(c, mode)))
-    return false;
   // Personal credits go with everything.
   const others = coupons.filter((c) => !c.isCredit);
   if (others.length > 1 && others.some((c) => !c.combinableWithCoupons))
@@ -648,7 +593,6 @@ export function priceCart(input: PricingInput): PricingResult {
   );
   const pool = candidates.slice(0, MAX_COMBINATION_COUPONS);
 
-  const insiderOptions = input.insider ? [true, false] : [false];
   let best: {
     scenario: Scenario;
     result: ScenarioResult;
@@ -658,9 +602,9 @@ export function priceCart(input: PricingInput): PricingResult {
 
   for (let mask = 0; mask < 1 << pool.length; mask++) {
     const chosen = pool.filter((_, i) => mask & (1 << i));
-    for (const insider of insiderOptions) {
-      const scenario: Scenario = { insider, coupons: chosen };
-      if (!compatible(scenario, input.insiderMode)) continue;
+    {
+      const scenario: Scenario = { coupons: chosen };
+      if (!compatible(scenario)) continue;
       const result = runScenario(input, scenario);
       if (!result.valid) continue;
       const merchandise = [...result.remaining.values()].reduce(
@@ -669,8 +613,7 @@ export function priceCart(input: PricingInput): PricingResult {
       );
       const shipping = shippingFor(input, merchandise, result.freeShipping);
       // Biggest saving wins (discounts plus delivery saved by a free-delivery
-      // coupon). Ties: more typed codes honoured, then the Insider discount
-      // (the customer's own perk), then fewer coupons used. Delivery fees from
+      // coupon). Ties: more typed codes honoured, then fewer coupons used. Delivery fees from
       // the free-delivery threshold are not part of the comparison, so a
       // discount is never dropped just to stay above the threshold.
       const typed = chosen.filter((c) => c.source === "code").length;
@@ -684,9 +627,7 @@ export function priceCart(input: PricingInput): PricingResult {
         (savings === best.savings &&
           (typed > best.typed ||
             (typed === best.typed &&
-              ((insider && !best.scenario.insider) ||
-                (insider === best.scenario.insider &&
-                  chosen.length < best.scenario.coupons.length)))))
+              chosen.length < best.scenario.coupons.length)))
       ) {
         best = { scenario, result, savings, typed };
       }
@@ -696,26 +637,9 @@ export function priceCart(input: PricingInput): PricingResult {
   // There is always at least the empty scenario.
   const winner = best!;
   const chosenIds = new Set(winner.scenario.coupons.map((c) => c.id));
-  const insiderApplied = winner.scenario.insider;
-
-  let insiderBlockedBy: string | null = null;
-  if (input.insider && !insiderApplied) {
-    const blocker = winner.scenario.coupons.find(
-      (c) => !goesWithInsider(c, input.insiderMode),
-    );
-    insiderBlockedBy = blocker?.code ?? null;
-  }
 
   for (const coupon of candidates) {
     if (chosenIds.has(coupon.id) || coupon.source !== "code") continue;
-    if (insiderApplied && !goesWithInsider(coupon, input.insiderMode)) {
-      rejected.push({
-        couponId: coupon.id,
-        code: coupon.code,
-        reason: "NOT_WITH_INSIDER",
-      });
-      continue;
-    }
     const blocker = winner.scenario.coupons.find(
       (c) =>
         !c.isCredit &&
@@ -775,8 +699,6 @@ export function priceCart(input: PricingInput): PricingResult {
     codFee,
     total: merchandiseTotal + shipping.fee + codFee,
     freeShippingRemaining,
-    insiderApplied,
-    insiderBlockedBy,
     preorderApplied: winner.result.preorderApplied,
     freeItems: winner.result.discounts
       .map((d) => d.freeItem)

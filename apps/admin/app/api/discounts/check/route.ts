@@ -6,7 +6,6 @@ import { defineAdminRoute } from "../../_lib/defineAdminRoute";
 const bodySchema = z.object({
   variantId: z.string().min(1, "Pick a product.").max(64),
   quantity: z.number().int().min(1, "At least 1.").max(10, "At most 10."),
-  insider: z.boolean(),
   preorder: z.boolean(),
   codes: z.array(z.string().max(40)).max(5),
 });

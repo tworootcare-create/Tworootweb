@@ -9,11 +9,7 @@ import { ConsentNotice } from "../ConsentCheckbox";
 import { FieldError } from "../FieldError";
 import { SIGN_IN_ERRORS } from "../../../lib/messages/commerce";
 import { metaTrack, newMetaEventId } from "../../../lib/analytics/metaPixel";
-import {
-  loadSignInOptions,
-  phoneChannels,
-  useSignInOptions,
-} from "./useSignInOptions";
+import { phoneChannels, useSignInOptions } from "./useSignInOptions";
 
 type Channel = "EMAIL" | "SMS" | "WHATSAPP";
 
@@ -26,11 +22,6 @@ const SECONDARY =
 
 export function looksLikePhone(value: string): boolean {
   return /^[+\d\s()-]{8,}$/.test(value.trim()) && !value.includes("@");
-}
-
-/** "PAL1234" (spaces and case ignored): an Insider ID. */
-export function looksLikeInsiderId(value: string): boolean {
-  return /^PAL\d{4}$/.test(value.replace(/\s+/g, "").toUpperCase());
 }
 
 async function post(url: string, body: unknown) {
@@ -47,8 +38,6 @@ async function post(url: string, body: unknown) {
       ok: boolean;
       reason?: string;
       identifier?: string;
-      /** Signing in by Insider ID: the last digits of the member's number. */
-      sentTo?: string | null;
       /** The channel the code really went by (SMS when WhatsApp failed). */
       sentVia?: Channel;
       resendAfterSeconds?: number;
@@ -66,39 +55,24 @@ async function post(url: string, body: unknown) {
 }
 
 /**
- * Sign in with an email, a mobile number or an Insider ID, and a 6-digit
- * code. Phones and Insider IDs pick WhatsApp or SMS; with an Insider ID the
- * code goes to the member's number. Used by the entry pop-up, checkout, the
- * bag's Insider box and /login. The same component links a missing contact
- * on the account page (`mode="link"`, no Insider IDs there).
+ * Sign in with an email or a mobile number, and a 6-digit code. Phones pick
+ * WhatsApp or SMS. Used by the entry pop-up, checkout and /login. The same
+ * component links a missing contact on the account page (`mode="link"`).
  */
 export function SignInPanel({
   onDone,
   mode = "signIn",
   heading,
   intro,
-  initialContact = "",
-  autoSend = false,
-  onUnknownInsider,
 }: {
   /** After a sign-in: the account and bag are already loaded. */
   onDone: (result: { needsName: boolean }) => void | Promise<void>;
   mode?: "signIn" | "link";
   heading?: string;
   intro?: string;
-  /** Start with this typed in (for example an Insider ID from the bag). */
-  initialContact?: string;
-  /**
-   * Send the code to initialContact straight away (owner, 2026-12-16: the
-   * bag's Insider box already asked for the number, so no second button).
-   */
-  autoSend?: boolean;
-  /** The Insider ID typed in isn't one of ours. */
-  onUnknownInsider?: () => void;
 }) {
   const [step, setStep] = useState<"contact" | "code">("contact");
-  const [contact, setContact] = useState(initialContact);
-  const [sentTo, setSentTo] = useState<string | null>(null);
+  const [contact, setContact] = useState("");
   const [identifier, setIdentifier] = useState("");
   const [channel, setChannel] = useState<Channel>("EMAIL");
   const [code, setCode] = useState("");
@@ -115,8 +89,7 @@ export function SignInPanel({
   const contactId = useId();
   const codeId = useId();
   const codeRef = useRef<HTMLInputElement>(null);
-  const insiderId = mode === "signIn" && looksLikeInsiderId(contact);
-  const phone = insiderId || looksLikePhone(contact);
+  const phone = looksLikePhone(contact);
   const options = useSignInOptions();
   const phoneWays = phoneChannels(options);
   // A way the shopper typed that is switched off in admin.
@@ -142,34 +115,13 @@ export function SignInPanel({
     if (step === "code") codeRef.current?.focus();
   }, [step]);
 
-  // Once only, even when React runs effects twice in development: a second
-  // run would send a second code.
-  const autoSent = useRef(false);
-  useEffect(() => {
-    if (!autoSend || autoSent.current || !initialContact.trim()) return;
-    autoSent.current = true;
-    const typed = initialContact.trim();
-    const byPhone =
-      (mode === "signIn" && looksLikeInsiderId(typed)) || looksLikePhone(typed);
-    void loadSignInOptions().then((switches) => {
-      const ways = phoneChannels(switches);
-      // Switched off in admin: leave the form up, which says so.
-      if (byPhone ? ways.length === 0 : !switches.email) return;
-      void sendCode(byPhone ? ways[0]! : "EMAIL");
-    });
-    // sendCode reads the state set up from initialContact on first render.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autoSend, initialContact]);
-
   async function sendCode(via: Channel) {
     setError(null);
     if (!contact.trim()) {
       setError(
         phone
           ? SIGN_IN_ERRORS.INVALID_PHONE!
-          : mode === "signIn"
-            ? "Enter your email, mobile number or Insider ID."
-            : "Enter your email or mobile number.",
+          : "Enter your email or mobile number.",
       );
       return;
     }
@@ -182,17 +134,12 @@ export function SignInPanel({
     setWorking(false);
     setSendingVia(null);
     if (!data.ok) {
-      if (data.reason === "UNKNOWN_INSIDER" && onUnknownInsider) {
-        onUnknownInsider();
-        return;
-      }
       setError(
         SIGN_IN_ERRORS[data.reason ?? "NETWORK"] ?? SIGN_IN_ERRORS.NETWORK!,
       );
       return;
     }
     setChannel(data.sentVia ?? via);
-    setSentTo(data.sentTo ?? null);
     setIdentifier(data.identifier ?? contact.trim());
     setWait(data.resendAfterSeconds ?? 30);
     setCode("");
@@ -260,7 +207,7 @@ export function SignInPanel({
   const where =
     channel === "EMAIL"
       ? identifier
-      : `${channel === "WHATSAPP" ? "WhatsApp" : "SMS"} on ${sentTo ? `the number on your Insider ID (${sentTo})` : identifier}`;
+      : `${channel === "WHATSAPP" ? "WhatsApp" : "SMS"} on ${identifier}`;
 
   return (
     <div className="flex flex-col gap-4 text-brand-blue">
@@ -287,9 +234,7 @@ export function SignInPanel({
             htmlFor={contactId}
             className="font-grotesk text-[length:max(0.75rem,11px)] uppercase tracking-[0.04em]"
           >
-            {mode === "signIn"
-              ? "Email, mobile number or Insider ID"
-              : "Email or mobile number"}
+            Email or mobile number
           </label>
           <input
             id={contactId}
@@ -299,12 +244,8 @@ export function SignInPanel({
               setError(null);
             }}
             autoComplete="username"
-            inputMode={phone && !insiderId ? "tel" : "email"}
-            placeholder={
-              mode === "signIn"
-                ? "you@example.com, 98765 43210 or PAL1234"
-                : "you@example.com or 98765 43210"
-            }
+            inputMode={phone ? "tel" : "email"}
+            placeholder="you@example.com or 98765 43210"
             aria-invalid={Boolean(error)}
             aria-describedby={error ? `${contactId}-error` : undefined}
             className={INPUT}

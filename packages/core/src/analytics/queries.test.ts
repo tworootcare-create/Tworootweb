@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const groupBy = vi.fn();
 vi.mock("@palmpocket/database", () => ({
-  prisma: { waitlistEntry: { groupBy: (...a: unknown[]) => groupBy(...a) } },
+  prisma: { launchSignup: { groupBy: (...a: unknown[]) => groupBy(...a) } },
 }));
 
 import { AnalyticsUnavailableError, runHogql } from "./posthogClient";
@@ -244,7 +244,7 @@ describe("posthog queries", () => {
       "Filled in name",
       "Filled in email",
       "Pressed the button",
-      "Joined",
+      "Joined the launch list",
     ]);
     expect(form!.leftAt[0]).toEqual({ field: "email", people: 25 });
   });

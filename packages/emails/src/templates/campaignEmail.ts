@@ -111,7 +111,6 @@ export function cleanCampaignHtml(raw: string): CleanedCampaignHtml {
 export const CAMPAIGN_MERGE_FIELDS = [
   "first_name",
   "full_name",
-  "insider_code",
   "unsubscribe_url",
 ] as const;
 export type CampaignMergeField = (typeof CAMPAIGN_MERGE_FIELDS)[number];

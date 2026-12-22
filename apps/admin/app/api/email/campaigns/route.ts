@@ -21,7 +21,7 @@ const bodySchema = emailContentSchema.extend({
 export const POST = defineAdminRoute(
   { permission: "newsletter:manage", body: bodySchema },
   async ({ staff, body }) => {
-    if (!process.env.INSIDER_LINK_SECRET) {
+    if (!process.env.UNSUBSCRIBE_LINK_SECRET) {
       return NextResponse.json(
         { ok: false, error: NO_LINK_SECRET },
         { status: 500 },
@@ -42,8 +42,6 @@ export const POST = defineAdminRoute(
     const plan = await planEmailCampaign({
       selection: body.selection,
       kind: body.kind,
-      html,
-      subject: body.subject,
     });
     if (plan.keys.length === 0) {
       return NextResponse.json(
