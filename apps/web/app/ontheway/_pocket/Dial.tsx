@@ -11,6 +11,7 @@ import {
   STOPS,
   stopAt,
 } from "./day";
+import { PRODUCTS, ProductIcon } from "./Products";
 import css from "./pocket.module.css";
 
 const RING = 164;
@@ -83,7 +84,7 @@ export function Dial({
       aria-valuemin={DAY_START}
       aria-valuemax={DAY_END}
       aria-valuenow={round(hour)}
-      aria-valuetext={`${clockText(hour)}. ${stop.line}`}
+      aria-valuetext={`${clockText(hour)}. ${stop.line}${stop.product ? ` We’re making ${PRODUCTS[stop.product].toLowerCase()} for this.` : ""}`}
       onKeyDown={key}
       onPointerDown={(event) => {
         if (event.button !== 0) return;
@@ -131,19 +132,28 @@ export function Dial({
           <path d={arc(5.6, 7.9)} stroke={LIT} />
           <path d={arc(21.1, 23.4)} stroke={LIT} />
         </g>
-        {STOPS.slice(1, -1).map((s) => {
+        {/* The range, one product at each moment on the ring. */}
+        {STOPS.map((s) => {
+          if (!s.product) return null;
           const [cx, cy] = spot(s.at, RING);
-          const passed = hour >= s.at;
+          const here = s === stop;
           return (
-            <circle
-              key={s.at}
-              cx={cx}
-              cy={cy}
-              r="6"
-              fill={passed ? "#2F5D98" : "#1F4374"}
-              stroke={passed ? "#2F5D98" : MIST}
-              strokeWidth="2.5"
-            />
+            <g key={s.at} transform={`translate(${cx} ${cy})`}>
+              <circle
+                r={here ? 22 : 19}
+                fill={here ? LIT : "#F8F9FA"}
+                stroke="#1F4374"
+                strokeWidth="2"
+              />
+              <ProductIcon
+                name={s.product}
+                size={here ? 28 : 24}
+                x={here ? -14 : -12}
+                y={here ? -14 : -12}
+                color="#2F5D98"
+                strokeWidth={1.9}
+              />
+            </g>
           );
         })}
         <g
@@ -177,7 +187,17 @@ export function Dial({
       </svg>
       <div className={css.now} aria-hidden>
         <strong>{clockText(hour)}</strong>
-        <span>{stop.line}</span>
+        {stop.product ? (
+          <>
+            <i>
+              <ProductIcon name={stop.product} strokeWidth={1.4} />
+            </i>
+            <b>{PRODUCTS[stop.product]}</b>
+            <span>{stop.line}</span>
+          </>
+        ) : (
+          <span className={css.home}>{stop.line}</span>
+        )}
       </div>
     </div>
   );

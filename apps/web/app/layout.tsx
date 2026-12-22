@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Cormorant_Garamond, Montserrat } from "next/font/google";
+import { Instrument_Serif, Inter } from "next/font/google";
 import { SITE_URL } from "../lib/seo/siteUrl";
 import { JsonLd } from "../lib/seo/jsonLd";
 import {
@@ -14,17 +14,18 @@ import { MetaPixelHead } from "./_components/MetaPixelHead";
 import { WebVitals } from "./_components/WebVitals";
 import "./globals.css";
 
-// Brand book, section 10, primary direction: Cormorant Garamond SemiBold for
-// headings, Montserrat for everything else.
-const cormorant = Cormorant_Garamond({
+// Instrument Serif for headings, Inter for everything else (owner,
+// 2026-12-22: type that catches the eye but stays quiet). The logo is artwork
+// and keeps its own lettering.
+const serif = Instrument_Serif({
   subsets: ["latin"],
-  style: ["normal", "italic"],
-  variable: "--font-cormorant",
+  weight: "400",
+  variable: "--font-serif",
   display: "swap",
 });
-const montserrat = Montserrat({
+const sans = Inter({
   subsets: ["latin"],
-  variable: "--font-montserrat",
+  variable: "--font-sans",
   display: "swap",
 });
 
@@ -50,7 +51,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={`${cormorant.variable} ${montserrat.variable}`}>
+    <html lang="en" className={`${serif.variable} ${sans.variable}`}>
       <head>
         <MetaPixelHead />
         <MetaDomainTag />

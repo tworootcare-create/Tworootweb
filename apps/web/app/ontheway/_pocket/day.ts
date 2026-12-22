@@ -1,4 +1,5 @@
 import type { AdVersionKey } from "@palmpocket/core";
+import type { ProductKey } from "./Products";
 
 // The day on the dial. Hours are 24-hour numbers (8.5 is 8:30 am).
 
@@ -7,15 +8,22 @@ export const DAY_END = 22;
 /** The hour at the top. It puts AM and PM level, and the night in the pocket. */
 const TOP_HOUR = (DAY_START + DAY_END) / 2;
 
-export const STOPS = [
-  { at: DAY_START, line: "Morning routine. Done." },
-  { at: 8.75, line: "The metro, packed to the doors." },
-  { at: 11.5, line: "Hour three of office AC." },
-  { at: 14.25, line: "Out in the afternoon sun." },
-  { at: 16.75, line: "Gate 14. Flight’s delayed." },
-  { at: 19.25, line: "Gym done, shower’s far away." },
-  { at: DAY_END, line: "Night routine. Done." },
-] as const;
+export interface Stop {
+  at: number;
+  line: string;
+  /** What we make for this moment. The two ends are the routine at home. */
+  product?: ProductKey;
+}
+
+export const STOPS: readonly Stop[] = [
+  { at: DAY_START, line: "Morning routine, done at home." },
+  { at: 8.75, line: "The metro, packed to the doors.", product: "wipes" },
+  { at: 11.5, line: "Hour three of office AC.", product: "mist" },
+  { at: 14.25, line: "Out in the afternoon sun.", product: "sunscreen" },
+  { at: 16.75, line: "Gate 14. The flight’s delayed.", product: "handCream" },
+  { at: 19.25, line: "Gym done, shower’s far away.", product: "deo" },
+  { at: DAY_END, line: "Night routine, back at home." },
+];
 
 /** Where the hand comes to rest on arrival, so an ad and its page match. */
 export const AD_HOUR: Record<AdVersionKey | "none", number> = {
@@ -36,7 +44,7 @@ export const hourAt = (dx: number, dy: number) =>
   clampHour((Math.atan2(dx, -dy) * 180) / Math.PI / 15 + TOP_HOUR);
 
 /** The stop closest to this hour. */
-export const stopAt = (hour: number) =>
+export const stopAt = (hour: number): Stop =>
   STOPS.reduce((best, stop) =>
     Math.abs(stop.at - hour) < Math.abs(best.at - hour) ? stop : best,
   );

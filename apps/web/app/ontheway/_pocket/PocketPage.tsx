@@ -16,6 +16,7 @@ import { useFormTracking } from "../../../lib/analytics/useFormTracking";
 import { HONEYPOT_FIELD } from "../../../lib/honeypot";
 import { Dial } from "./Dial";
 import { PocketFront } from "./Pocket";
+import { PRODUCTS, ProductIcon, type ProductKey } from "./Products";
 import { AD_HOUR, DAY_END, DAY_START } from "./day";
 import css from "./pocket.module.css";
 
@@ -150,8 +151,12 @@ export function PocketPage({
     <main className={css.stage} data-open={open || undefined}>
       <div className={css.cover} inert={open}>
         <div className={css.copy}>
+          <p className={css.eyebrow}>Palm &amp; Pocket · Coming soon</p>
           <h1>{headline}</h1>
-          <p>Coming soon. Drag through your day.</p>
+          <p className={css.lede}>
+            Turn the dial through your day, and see what we’re making for each
+            moment.
+          </p>
         </div>
         <div className={css.scene}>
           <Dial hour={hour} onTurn={turn} onLetGo={letGo} />
@@ -180,13 +185,22 @@ export function PocketPage({
               <Thanks id={joined.id} />
             ) : (
               <>
+                <p className={css.eyebrow}>Coming soon</p>
                 <h2 ref={hello} tabIndex={-1}>
                   Skincare that comes with you.
                 </h2>
                 <p className={css.about}>
-                  Your routine covers morning and night. We’re making care for
-                  the hours in between, and the first of it is on the way.
+                  Your routine covers morning and night. We’re making the rest,
+                  small enough for your palm, ready for your pocket.
                 </p>
+                <ul className={css.range} aria-label="What we’re making">
+                  {(Object.keys(PRODUCTS) as ProductKey[]).map((key) => (
+                    <li key={key}>
+                      <ProductIcon name={key} size={22} />
+                      {PRODUCTS[key]}
+                    </li>
+                  ))}
+                </ul>
                 <JoinForm adVersion={adVersion} onJoined={setJoined} />
               </>
             )}

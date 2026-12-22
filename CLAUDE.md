@@ -5,7 +5,7 @@ Read this before touching anything in this repo. If a one-off instruction in cha
 ## What this project is
 
 Website and admin for **Palm & Pocket** (business: Tworoot Care, Jaipur), pocket-size skincare wipes for life on the move.
-Right now the public sees one page: a coming soon page (a 24-hour dial in a denim pocket) that collects mobile numbers for launch. Ads send
+Right now the public sees one page: a coming soon page (a 24-hour dial in a denim pocket, a product of the range at each moment of the day) that collects mobile numbers for launch. Ads send
 people to it. The shop (cart, checkout, orders, returns) is in the code but hidden, and still needs its own design.
 
 ## Ground rules
@@ -26,7 +26,8 @@ people to it. The shop (cart, checkout, orders, returns) is in the code but hidd
 
 - Denim `#2F5D98`, Sky Mist `#B7D4E8`, Pale Yellow `#FFF4B8`, Off White `#F8F9FA`. The sachet artwork keeps its printed
   `#084070`, never recolour the pack.
-- Cormorant Garamond SemiBold for headings, Montserrat for everything else.
+- Website type: Instrument Serif for headings, Inter for everything else (owner, 2026-12-22, replacing the brand book's
+  Cormorant Garamond and Montserrat). The logo is artwork and keeps its own lettering.
 - Calm, clean, useful, never gimmicky. Everything is organised by moments: commute, gym, travel, work, outdoors.
 
 ## Layout

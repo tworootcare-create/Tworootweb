@@ -3,9 +3,11 @@
 .stage {
   --denim: #2f5d98;
   --on: #f8f9fa;
+  --display: var(--font-serif), Georgia, serif;
+  --text: var(--font-sans), system-ui, sans-serif;
   --screen: calc(100svh - var(--cookie-bar, 0px));
   /* The pocket's width, from the height the headline leaves. */
-  --w: clamp(230px, calc((var(--screen) - 138px) * 0.74), calc(100vw - 28px));
+  --w: clamp(230px, calc((var(--screen) - 200px) * 0.74), calc(100vw - 28px));
   position: relative;
   display: grid;
   min-height: 100vh;
@@ -26,10 +28,7 @@
       transparent 3px 4px
     );
   color: var(--on);
-  font:
-    400 16px/1.55 var(--font-montserrat),
-    system-ui,
-    sans-serif;
+  font: 400 16px/1.55 var(--text);
 }
 .stage > * {
   grid-area: 1 / 1;
@@ -39,10 +38,10 @@ html:has(.stage) {
 }
 .stage :is(h1, h2, h3) {
   margin: 0;
-  font-family: var(--font-cormorant), Georgia, serif;
-  font-weight: 500;
-  line-height: 1.02;
-  letter-spacing: -0.012em;
+  font-family: var(--display);
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: -0.01em;
   text-wrap: balance;
 }
 .stage p {
@@ -55,18 +54,31 @@ html:has(.stage) {
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
+  gap: clamp(14px, 4svh, 40px);
   padding: 22px 14px 0;
 }
 .copy {
   text-align: center;
 }
 .copy h1 {
-  font-size: clamp(32px, 9.6vw, 44px);
+  font-size: clamp(38px, 11vw, 50px);
 }
-.copy p {
-  margin-top: 10px;
+/* Small capitals over a heading: the one place letters are spaced out. */
+.stage .eyebrow {
+  margin-bottom: 10px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+.lede {
+  max-width: 34ch;
+  margin: 10px auto 0 !important;
   font-size: 14px;
-  letter-spacing: 0.02em;
+  line-height: 1.5;
+  opacity: 0.92;
 }
 /* The dial, tucked into the pocket up to PM. The pocket may run off the bottom
    of the screen, as long as its label and button show. */
@@ -77,7 +89,6 @@ html:has(.stage) {
   flex: none;
   width: var(--w);
   height: calc(var(--mouth) + var(--w) * 0.64);
-  margin-top: auto;
 }
 .dial {
   position: absolute;
@@ -106,34 +117,62 @@ html:has(.stage) {
   filter: drop-shadow(0 8px 14px rgb(9 32 62 / 0.3));
 }
 .dial text {
-  font-family: var(--font-montserrat), sans-serif;
+  font-family: var(--text);
 }
 .now {
   position: absolute;
-  left: 20%;
-  right: 20%;
-  top: 27%;
+  left: 22%;
+  right: 22%;
+  top: 19%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   text-align: center;
   pointer-events: none;
 }
 .now strong {
-  display: block;
-  font-family: var(--font-cormorant), Georgia, serif;
-  font-size: calc(var(--w) * 0.158);
-  font-weight: 500;
-  font-variant-numeric: lining-nums tabular-nums;
+  font-size: max(12px, calc(var(--w) * 0.036));
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+.now i {
+  display: grid;
+  place-items: center;
+  width: calc(var(--w) * 0.17);
+  height: calc(var(--w) * 0.17);
+  margin-top: calc(var(--w) * 0.025);
+  border-radius: 50%;
+  background: #fff4b8;
+  color: var(--denim);
+}
+.now i svg {
+  width: 58%;
+  height: 58%;
+}
+.now b {
+  margin-top: calc(var(--w) * 0.02);
+  font-family: var(--display);
+  font-size: calc(var(--w) * 0.09);
+  font-weight: 400;
   line-height: 1;
   white-space: nowrap;
 }
 .now span {
-  display: block;
-  margin-top: 0.3em;
-  font-family: var(--font-cormorant), Georgia, serif;
-  font-size: max(18px, calc(var(--w) * 0.062));
-  font-style: italic;
-  font-weight: 500;
-  line-height: 1.15;
+  margin-top: 4px;
+  font-size: max(12.5px, calc(var(--w) * 0.035));
+  line-height: 1.35;
   text-wrap: balance;
+  opacity: 0.85;
+}
+.now .home {
+  margin-top: calc(var(--w) * 0.04);
+  font-family: var(--display);
+  font-size: calc(var(--w) * 0.075);
+  line-height: 1.05;
+  opacity: 1;
 }
 .note {
   position: absolute;
@@ -170,9 +209,8 @@ html:has(.stage) {
   background: #fff4b8;
   color: var(--denim);
   font: inherit;
-  font-size: clamp(14px, calc(var(--w) * 0.042), 17px);
-  font-weight: 500;
-  letter-spacing: 0.02em;
+  font-size: clamp(14px, calc(var(--w) * 0.042), 16px);
+  font-weight: 600;
   box-shadow: 0 2px 6px rgb(9 32 62 / 0.3);
 }
 .stage[data-open] .note {
@@ -199,10 +237,26 @@ html:has(.stage) {
   box-shadow: 0 22px 48px rgb(6 28 56 / 0.4);
 }
 .card h2 {
-  font-size: clamp(36px, 10vw, 44px);
+  font-size: clamp(38px, 10.5vw, 46px);
 }
 .about {
-  margin: 12px 0 22px !important;
+  margin: 12px 0 16px !important;
+}
+.range {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 0 0 22px;
+  padding: 14px 0 0;
+  border-top: 1px solid rgb(47 93 152 / 0.2);
+  list-style: none;
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.range li {
+  display: flex;
+  align-items: center;
+  gap: 5px;
 }
 .card h3 {
   margin-bottom: 8px;
@@ -311,9 +365,21 @@ html:has(.stage) {
     opacity: 0.35;
   }
 }
+/* Short phones: the dial gets the room. */
+@media (max-height: 640px) and (max-width: 899px) {
+  .lede {
+    display: none;
+  }
+  .stage .eyebrow {
+    margin-bottom: 6px;
+  }
+  .stage {
+    --w: clamp(230px, calc((var(--screen) - 120px) * 0.74), calc(100vw - 28px));
+  }
+}
 @media (min-width: 900px) {
   .stage {
-    --w: min(40vw, calc((var(--screen) - 44px) * 0.66));
+    --w: min(44vw, calc((var(--screen) - 40px) / 1.36));
   }
   .cover,
   .over {
@@ -334,13 +400,15 @@ html:has(.stage) {
   .copy h1 {
     font-size: clamp(56px, 6.2vw, 96px);
   }
-  .copy p {
-    margin-top: 20px;
+  .lede {
+    margin: 18px 0 0 !important;
     font-size: 17px;
+  }
+  .copy h1 {
+    font-size: clamp(56px, 6.4vw, 100px);
   }
   .scene {
     align-self: end;
-    height: calc(var(--mouth) + var(--w) * 0.8);
     margin: 0;
   }
   .over {
