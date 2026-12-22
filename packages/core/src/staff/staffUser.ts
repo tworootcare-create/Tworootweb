@@ -1,4 +1,4 @@
-import { hashPassword } from "@palmpocket/auth";
+import { hashPassword, verifyPassword } from "@palmpocket/auth";
 import { prisma } from "@palmpocket/database";
 import { writeAuditLog } from "../admin/auditLog";
 import type { AuditActor } from "../admin/types";
@@ -71,4 +71,50 @@ export async function updateStaffUser(
   });
 
   return staffUser;
+}
+
+/** The shortest password staff can choose for themselves. */
+export const MIN_STAFF_PASSWORD = 10;
+
+export type ChangePasswordResult =
+  { ok: true } | { ok: false; reason: "WRONG_CURRENT" | "TOO_SHORT" | "SAME" };
+
+/**
+ * A signed-in staff member changes their own password. Only a scrambled copy
+ * (hash) is saved, in the database. Call after the sign-in rate limit, since a
+ * wrong current password is a guess like any other.
+ */
+export async function changeOwnPassword(
+  staffUserId: string,
+  input: { currentPassword: string; newPassword: string },
+): Promise<ChangePasswordResult> {
+  if (input.newPassword.length < MIN_STAFF_PASSWORD)
+    return { ok: false, reason: "TOO_SHORT" };
+  const staffUser = await prisma.staffUser.findUniqueOrThrow({
+    where: { id: staffUserId },
+    select: { passwordHash: true },
+  });
+  if (!(await verifyPassword(input.currentPassword, staffUser.passwordHash)))
+    return { ok: false, reason: "WRONG_CURRENT" };
+  if (input.newPassword === input.currentPassword)
+    return { ok: false, reason: "SAME" };
+
+  const passwordHash = await hashPassword(input.newPassword);
+  await prisma.$transaction(async (tx) => {
+    await tx.staffUser.update({
+      where: { id: staffUserId },
+      data: { passwordHash },
+    });
+    await writeAuditLog(
+      {
+        staffUserId,
+        action: "staffUser.passwordChange",
+        entityType: "StaffUser",
+        entityId: staffUserId,
+        afterState: { passwordChanged: true },
+      },
+      tx,
+    );
+  });
+  return { ok: true };
 }

@@ -171,7 +171,13 @@ export type { ParseJsonBodyResult } from "./http/parseJsonBody";
 export { formatCurrency } from "./money/formatCurrency";
 export { createRole, updateRolePermissions } from "./staff/role";
 export { checkStaffLoginRateLimit } from "./staff/staffLoginRateLimit";
-export { createStaffUser, updateStaffUser } from "./staff/staffUser";
+export {
+  changeOwnPassword,
+  createStaffUser,
+  MIN_STAFF_PASSWORD,
+  updateStaffUser,
+  type ChangePasswordResult,
+} from "./staff/staffUser";
 export { assignStaffRole, unassignStaffRole } from "./staff/staffUserRole";
 export type {
   CreateRoleInput,

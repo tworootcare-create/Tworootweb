@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import {
   Cormorant_Garamond,
@@ -145,9 +146,13 @@ export default async function RootLayout({
                   <AdminNav groups={NAV_GROUPS} />
                 </div>
                 <div className="flex shrink-0 items-center justify-between gap-2 border-t border-brand-beige/20 pt-3">
-                  <p className="min-w-0 truncate px-1 text-xs text-brand-beige/80">
+                  <Link
+                    href="/account/password"
+                    title="Change your password"
+                    className="min-w-0 truncate px-1 text-xs text-brand-beige/80 underline-offset-2 hover:underline"
+                  >
                     {staffName}
-                  </p>
+                  </Link>
                   <SignOutButton />
                 </div>
               </nav>
@@ -159,7 +164,12 @@ export default async function RootLayout({
                   <div className="max-h-[70vh] overflow-y-auto p-3">
                     <AdminNav groups={NAV_GROUPS} />
                     <div className="mt-3 flex items-center justify-between gap-2 border-t border-brand-beige/20 pt-3">
-                      <p className="truncate text-xs">{staffName}</p>
+                      <Link
+                        href="/account/password"
+                        className="truncate text-xs underline-offset-2 hover:underline"
+                      >
+                        {staffName}, change password
+                      </Link>
                       <SignOutButton />
                     </div>
                   </div>

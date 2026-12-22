@@ -3,7 +3,12 @@ import { getStaffPermissions } from "@palmpocket/auth";
 import { prisma } from "@palmpocket/database";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { createRole, updateRolePermissions } from "./role";
-import { createStaffUser, updateStaffUser } from "./staffUser";
+import {
+  changeOwnPassword,
+  createStaffUser,
+  updateStaffUser,
+} from "./staffUser";
+import { verifyPassword } from "@palmpocket/auth";
 import { assignStaffRole, unassignStaffRole } from "./staffUserRole";
 
 describe.skipIf(!process.env.DATABASE_URL)(
@@ -98,6 +103,48 @@ describe.skipIf(!process.env.DATABASE_URL)(
         actor,
       );
       expect(updated.isActive).toBe(false);
+    });
+
+    it("lets staff change their own password, saving only a hash", async () => {
+      const staffUser = await createStaffUser(
+        {
+          email: `test-pw-${crypto.randomUUID()}@example.com`,
+          name: "Password Test",
+          initialPassword: "first password 1",
+        },
+        actor,
+      );
+      createdStaffUserIds.push(staffUser.id);
+      const change = (currentPassword: string, newPassword: string) =>
+        changeOwnPassword(staffUser.id, { currentPassword, newPassword });
+
+      expect(await change("not it at all", "second password 2")).toEqual({
+        ok: false,
+        reason: "WRONG_CURRENT",
+      });
+      expect(await change("first password 1", "short")).toEqual({
+        ok: false,
+        reason: "TOO_SHORT",
+      });
+      expect(await change("first password 1", "first password 1")).toEqual({
+        ok: false,
+        reason: "SAME",
+      });
+      expect(await change("first password 1", "second password 2")).toEqual({
+        ok: true,
+      });
+
+      const saved = await prisma.staffUser.findUniqueOrThrow({
+        where: { id: staffUser.id },
+      });
+      expect(saved.passwordHash).not.toContain("second password 2");
+      expect(
+        await verifyPassword("second password 2", saved.passwordHash),
+      ).toBe(true);
+      const logs = await trackAuditLogsFor(staffUser.id);
+      expect(logs.some((l) => l.action === "staffUser.passwordChange")).toBe(
+        true,
+      );
     });
 
     it("updateRolePermissions round-trips and takes effect immediately with no stale cache", async () => {
