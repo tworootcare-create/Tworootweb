@@ -1,7 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { AdminButton, AdminInput, Field, useToast } from "../../_components/ui";
+import {
+  AdminButton,
+  AdminPasswordInput,
+  Field,
+  useToast,
+} from "../../_components/ui";
 
 export function ChangePasswordForm({ minLength }: { minLength: number }) {
   const toast = useToast();
@@ -46,8 +51,7 @@ export function ChangePasswordForm({ minLength }: { minLength: number }) {
   return (
     <form onSubmit={(e) => void save(e)} className="flex flex-col gap-4">
       <Field label="Current password">
-        <AdminInput
-          type="password"
+        <AdminPasswordInput
           autoComplete="current-password"
           value={current}
           onChange={(e) => setCurrent(e.target.value)}
@@ -58,8 +62,7 @@ export function ChangePasswordForm({ minLength }: { minLength: number }) {
         label="New password"
         hint={`At least ${minLength} characters. A short sentence is easy to remember and hard to guess.`}
       >
-        <AdminInput
-          type="password"
+        <AdminPasswordInput
           autoComplete="new-password"
           minLength={minLength}
           value={next}
@@ -68,8 +71,7 @@ export function ChangePasswordForm({ minLength }: { minLength: number }) {
         />
       </Field>
       <Field label="New password again" error={error}>
-        <AdminInput
-          type="password"
+        <AdminPasswordInput
           autoComplete="new-password"
           value={again}
           onChange={(e) => setAgain(e.target.value)}

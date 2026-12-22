@@ -171,6 +171,7 @@ export type { ParseJsonBodyResult } from "./http/parseJsonBody";
 export { formatCurrency } from "./money/formatCurrency";
 export { createRole, updateRolePermissions } from "./staff/role";
 export { checkStaffLoginRateLimit } from "./staff/staffLoginRateLimit";
+export { checkPasswordChangeRateLimit } from "./staff/passwordChangeRateLimit";
 export {
   changeOwnPassword,
   createStaffUser,
@@ -873,6 +874,6 @@ export {
   joinLaunchList,
   listLaunchLinkSources,
   listLaunchSignups,
-  saveLaunchMoment,
+  saveLaunchMoments,
   type LaunchListFilters,
 } from "./launch/launchSignup";

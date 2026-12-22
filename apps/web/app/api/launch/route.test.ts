@@ -35,7 +35,7 @@ describe.skipIf(!process.env.DATABASE_URL)(
       };
     }
 
-    it("saves a new number, tells Meta once, then saves the moment", async () => {
+    it("saves a new number, tells Meta once, then saves the moments", async () => {
       const body = {
         phone,
         adVersion: "flight",
@@ -50,7 +50,7 @@ describe.skipIf(!process.env.DATABASE_URL)(
 
       const moment = await post("/moment", {
         id: first.json.id,
-        moment: "TRAVEL",
+        moments: ["TRAVEL", "WORK"],
       });
       expect(moment.status).toBe(200);
       const row = await prisma.launchSignup.findFirstOrThrow({
@@ -59,7 +59,7 @@ describe.skipIf(!process.env.DATABASE_URL)(
       expect(row).toMatchObject({
         phone: `+91${phone}`,
         adVersion: "flight",
-        moment: "TRAVEL",
+        moments: ["TRAVEL", "WORK"],
       });
       expect(row.consentVersion).toMatch(/^launch-v1:/);
     });

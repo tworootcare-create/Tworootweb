@@ -6,7 +6,7 @@ import { istSheetDateTime } from "../dates/istFormat";
 import { validatePhone } from "../validation/phone";
 import type { AdVersionKey } from "./adVersions";
 
-/** Answers to "Where would you reach for it most?", as staff see them. */
+/** Answers to "Where do you need it?", as staff see them. */
 export const LAUNCH_MOMENT_LABELS: Record<LaunchMoment, string> = {
   COMMUTE: "Commute",
   GYM: "Gym",
@@ -74,19 +74,20 @@ export async function joinLaunchList(
 const MOMENT_WINDOW_MS = 60 * 60_000;
 
 /**
- * Saves where they would use it. The id is only given to the browser that
- * just signed up, and stops working after an hour.
+ * Saves where they would use it, any number of moments (the latest answer
+ * replaces the last). The id is only given to the browser that just signed
+ * up, and stops working after an hour.
  */
-export async function saveLaunchMoment(
+export async function saveLaunchMoments(
   id: string,
-  moment: LaunchMoment,
+  moments: LaunchMoment[],
 ): Promise<boolean> {
   const { count } = await prisma.launchSignup.updateMany({
     where: {
       id,
       submittedAt: { gte: new Date(Date.now() - MOMENT_WINDOW_MS) },
     },
-    data: { moment },
+    data: { moments: [...new Set(moments)] },
   });
   return count > 0;
 }
@@ -119,7 +120,11 @@ export function launchListWhere(
     });
   }
   if (filters.moment)
-    and.push({ moment: filters.moment === "NONE" ? null : filters.moment });
+    and.push(
+      filters.moment === "NONE"
+        ? { moments: { isEmpty: true } }
+        : { moments: { has: filters.moment } },
+    );
   if (filters.adVersion)
     and.push({
       adVersion: filters.adVersion === "plain" ? null : filters.adVersion,
@@ -163,16 +168,13 @@ export async function getLaunchListStats(now = new Date()) {
   const [total, joinedLast7Days, byMoment] = await Promise.all([
     prisma.launchSignup.count(),
     prisma.launchSignup.count({ where: { submittedAt: { gte: weekAgo } } }),
-    prisma.launchSignup.groupBy({
-      by: ["moment"],
-      where: { moment: { not: null } },
-      _count: { _all: true },
-    }),
+    // Each person counts once for every moment they picked.
+    prisma.$queryRaw<{ moment: LaunchMoment; count: bigint }[]>`
+      SELECT unnest("moments") AS moment, COUNT(*) AS count
+      FROM "LaunchSignup" GROUP BY 1`,
   ]);
   const moments = byMoment
-    .flatMap((r) =>
-      r.moment ? [{ moment: r.moment, count: r._count._all }] : [],
-    )
+    .map((r) => ({ moment: r.moment, count: Number(r.count) }))
     .sort((a, b) => b.count - a.count);
   return { total, joinedLast7Days, moments };
 }
@@ -194,7 +196,7 @@ export async function exportLaunchSignupsToCsv(
   });
   const header = [
     "Mobile number",
-    "Would use it most",
+    "Needs it for",
     "Ad version",
     "City",
     "Region",
@@ -210,7 +212,7 @@ export async function exportLaunchSignupsToCsv(
   const lines = rows.map((r) =>
     [
       r.phone,
-      r.moment ? LAUNCH_MOMENT_LABELS[r.moment] : "",
+      r.moments.map((m) => LAUNCH_MOMENT_LABELS[m]).join("; "),
       r.adVersion,
       r.city,
       r.region,

@@ -5,7 +5,8 @@ import {
   exportLaunchSignupsToCsv,
   joinLaunchList,
   listLaunchSignups,
-  saveLaunchMoment,
+  getLaunchListStats,
+  saveLaunchMoments,
 } from "./launchSignup";
 
 describe("adVersionOf", () => {
@@ -56,19 +57,30 @@ describe.skipIf(!process.env.DATABASE_URL)(
       expect(total).toBe(1);
     });
 
-    it("saves the moment, but only within an hour of joining", async () => {
+    it("saves several moments, but only within an hour of joining", async () => {
       const row = await prisma.launchSignup.findFirstOrThrow({
         where: { utmSource: tag },
       });
-      expect(await saveLaunchMoment(row.id, "GYM")).toBe(true);
+      expect(await saveLaunchMoments(row.id, ["GYM", "TRAVEL", "GYM"])).toBe(
+        true,
+      );
+      const stats = await getLaunchListStats();
+      expect(stats.moments.map((m) => m.moment)).toEqual(
+        expect.arrayContaining(["GYM", "TRAVEL"]),
+      );
+      const { total } = await listLaunchSignups(
+        { linkSource: tag, moment: "TRAVEL" },
+        { skip: 0, take: 10 },
+      );
+      expect(total).toBe(1);
       await prisma.launchSignup.update({
         where: { id: row.id },
         data: { submittedAt: new Date(Date.now() - 2 * 60 * 60_000) },
       });
-      expect(await saveLaunchMoment(row.id, "WORK")).toBe(false);
+      expect(await saveLaunchMoments(row.id, ["WORK"])).toBe(false);
       const csv = await exportLaunchSignupsToCsv({ linkSource: tag });
       expect(csv.split("\n")).toHaveLength(2);
-      expect(csv).toContain(`+91${digits},Gym,gym`);
+      expect(csv).toContain(`+91${digits},Gym; Flights and trips,gym`);
     });
 
     it("puts someone who opted out back on the list when they rejoin", async () => {

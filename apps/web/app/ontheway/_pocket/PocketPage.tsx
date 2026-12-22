@@ -321,9 +321,44 @@ function JoinForm({
   );
 }
 
+const SHARE_TEXT =
+  "Palm & Pocket: skincare small enough for your palm, ready for your pocket. Join the launch list:";
+
+/** Next step once they're in: pass it on. The phone's share sheet, or WhatsApp. */
+function ShareButton() {
+  async function share() {
+    const url = `${location.origin}/`;
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: "Palm & Pocket",
+          text: SHARE_TEXT,
+          url,
+        });
+        track("launch_shared", { how: "share" });
+      } catch {
+        // They closed the share sheet. Nothing to do.
+      }
+      return;
+    }
+    track("launch_shared", { how: "whatsapp" });
+    window.open(
+      `https://wa.me/?text=${encodeURIComponent(`${SHARE_TEXT} ${url}`)}`,
+      "_blank",
+      "noopener",
+    );
+  }
+  return (
+    <button type="button" className={css.join} onClick={() => void share()}>
+      Share with a friend
+    </button>
+  );
+}
+
 function Thanks({ id }: Joined) {
   const title = useRef<HTMLHeadingElement>(null);
-  const [moment, setMoment] = useState<Moment | null>(null);
+  const [picked, setPicked] = useState<Moment[]>([]);
+  const [done, setDone] = useState(false);
 
   useEffect(() => {
     title.current?.focus({ preventScroll: true });
@@ -331,25 +366,40 @@ function Thanks({ id }: Joined) {
     window.scrollTo({ top: 0, behavior: calm ? "auto" : "smooth" });
   }, []);
 
+  function toggle(value: Moment) {
+    setPicked((now) =>
+      now.includes(value) ? now.filter((m) => m !== value) : [...now, value],
+    );
+  }
+
   // Nice to have, so a failed save is not worth an error on their screen.
-  function pick(value: Moment) {
-    setMoment(value);
-    track("launch_moment", { moment: value });
+  function finish() {
+    setDone(true);
+    title.current?.focus({ preventScroll: true });
+    if (!picked.length) return;
+    track("launch_moments", {
+      moments: picked.join(","),
+      count: picked.length,
+    });
     void fetch("/api/launch/moment", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id, moment: value }),
+      body: JSON.stringify({ id, moments: picked }),
       keepalive: true,
     }).catch(() => undefined);
   }
 
-  if (!id)
+  if (!id || done)
     return (
       <>
         <h3 ref={title} tabIndex={-1}>
-          You’re already on the list.
+          {id ? "All set." : "You’re already on the list."}
         </h3>
-        <p>We’ll message you when we launch.</p>
+        <p>
+          We’ll message you when we launch. Know someone always on the move?
+          Send it their way.
+        </p>
+        <ShareButton />
       </>
     );
   return (
@@ -357,23 +407,24 @@ function Thanks({ id }: Joined) {
       <h3 ref={title} tabIndex={-1}>
         You’re on the list.
       </h3>
-      <p aria-live="polite">
-        {moment
-          ? "Good to know. We’ll message you when we launch."
-          : "Where do you need skincare most?"}
+      <p id="moments-ask">
+        Where do you need skincare most? Pick all that fit.
       </p>
-      <div className={css.chips}>
+      <div className={css.chips} role="group" aria-labelledby="moments-ask">
         {MOMENTS.map((m) => (
           <button
             key={m.value}
             type="button"
-            aria-pressed={moment === m.value}
-            onClick={() => pick(m.value)}
+            aria-pressed={picked.includes(m.value)}
+            onClick={() => toggle(m.value)}
           >
             {m.label}
           </button>
         ))}
       </div>
+      <button type="button" className={css.join} onClick={finish}>
+        {picked.length ? "Done" : "Skip"}
+      </button>
     </>
   );
 }

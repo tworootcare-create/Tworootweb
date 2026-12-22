@@ -3,7 +3,12 @@
 import { useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { AdminButton, AdminInput, Field } from "../_components/ui";
+import {
+  AdminButton,
+  AdminInput,
+  AdminPasswordInput,
+  Field,
+} from "../_components/ui";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -64,9 +69,8 @@ export default function LoginPage() {
             />
           </Field>
           <Field label="Password">
-            <AdminInput
+            <AdminPasswordInput
               name="password"
-              type="password"
               autoComplete="current-password"
               value={password}
               onChange={(event) => setPassword(event.target.value)}

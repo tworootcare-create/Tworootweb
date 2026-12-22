@@ -18,7 +18,8 @@ coupons, returns, invoices and delivery already exist in code. They are hidden u
   Headlines live in `packages/core/src/launch/adVersions.ts`.
 - Pages are prebuilt files, so a traffic spike from ads never touches the database. Only a signup does.
 - `POST /api/launch` saves a mobile number once (`LaunchSignup.phone` is unique) with consent, ad version, city and link
-  tags. It is rate limited. `POST /api/launch/moment` adds the answer to "where will you use it?".
+  tags. It is rate limited. `POST /api/launch/moment` saves "where do you need it?" (any number of moments) into `LaunchSignup.moments`.
+  After that the card offers sharing (the phone's share sheet, or WhatsApp).
 - The dial, the pocket and the signup card are in `app/ontheway/_pocket`. The moments on the dial and their hours are in
   `day.ts`. Everything is SVG drawn by the server, so it shows before scripts load.
 

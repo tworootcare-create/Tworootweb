@@ -3,7 +3,7 @@ import {
   checkWaitlistRateLimit,
   getClientIp,
   parseJsonBody,
-  saveLaunchMoment,
+  saveLaunchMoments,
 } from "@palmpocket/core";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -11,10 +11,10 @@ import { invalidInput } from "../../_lib/invalidInput";
 
 const bodySchema = z.object({
   id: z.string().min(10).max(40),
-  moment: z.enum(LAUNCH_MOMENTS),
+  moments: z.array(z.enum(LAUNCH_MOMENTS)).min(1).max(LAUNCH_MOMENTS.length),
 });
 
-/** "Where would you reach for it most?", tapped right after signing up. */
+/** "Where do you need it?", any number of moments, right after signing up. */
 export async function POST(request: Request) {
   const parsed = await parseJsonBody(request, bodySchema);
   if (!parsed.ok) return invalidInput();
@@ -28,6 +28,6 @@ export async function POST(request: Request) {
       { ok: false, reason: "RATE_LIMITED" },
       { status: 429 },
     );
-  const saved = await saveLaunchMoment(parsed.data.id, parsed.data.moment);
+  const saved = await saveLaunchMoments(parsed.data.id, parsed.data.moments);
   return NextResponse.json({ ok: saved }, { status: saved ? 200 : 404 });
 }

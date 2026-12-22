@@ -27,8 +27,10 @@ export interface AnalyticsEvents {
   day_turned: Record<string, never>;
   /** The signup card came up, from the end of the day or the button. */
   launch_card_opened: { by: "dial" | "button"; ms: number };
-  /** Answered "Where would you reach for it most?". */
-  launch_moment: { moment: string };
+  /** Answered "Where do you need it?" (Done pressed). */
+  launch_moments: { moments: string; count: number };
+  /** Shared the page after joining, or copied its link. */
+  launch_shared: { how: "share" | "whatsapp" };
 
   // Speed (lib/analytics/speed.ts). Only slow cases are sent, except
   // page_ready, sent once per page load.

@@ -12,6 +12,7 @@ export { AdminCard } from "./AdminCard";
 export { AdminDialog } from "./AdminDialog";
 export { AdminPager } from "./AdminPager";
 export { AdminInput, AdminSelect, AdminTextarea } from "./AdminInput";
+export { AdminPasswordInput } from "./AdminPasswordInput";
 export { AdminSlider } from "./AdminSlider";
 export { AdminStepper } from "./AdminStepper";
 export type { AdminStepItem } from "./AdminStepper";

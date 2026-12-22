@@ -434,3 +434,6 @@ html:has(.stage) {
     transition: none;
   }
 }
+.chips + .join {
+  margin-top: 18px;
+}

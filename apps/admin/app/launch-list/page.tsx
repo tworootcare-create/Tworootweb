@@ -163,7 +163,11 @@ export default async function LaunchListPage({
                         ) : null}
                       </AdminTableCell>
                       <AdminTableCell>
-                        {row.moment ? LAUNCH_MOMENT_LABELS[row.moment] : "-"}
+                        {row.moments.length
+                          ? row.moments
+                              .map((m) => LAUNCH_MOMENT_LABELS[m])
+                              .join(", ")
+                          : "-"}
                       </AdminTableCell>
                       <AdminTableCell>
                         {version ? AD_VERSIONS[version].label : "Normal"}

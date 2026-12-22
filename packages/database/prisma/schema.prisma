@@ -2164,6 +2164,9 @@ model LaunchSignup {
   id             String        @id @default(cuid())
   // E.164, so "98765 43210" and "+919876543210" are the same person.
   phone          String        @unique
+  // Where they'd use it: any of the moments, picked after joining.
+  moments        LaunchMoment[] @default([])
+  // Old single answer, copied into moments. No longer written; drop later.
   moment         LaunchMoment?
   // Which ad version of the page they saw ("gym", "flight"), null for the plain page.
   adVersion      String?

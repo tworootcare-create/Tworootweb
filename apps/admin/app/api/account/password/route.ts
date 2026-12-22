@@ -1,10 +1,8 @@
 import {
   changeOwnPassword,
-  checkStaffLoginRateLimit,
-  getClientIp,
+  checkPasswordChangeRateLimit,
   MIN_STAFF_PASSWORD,
 } from "@palmpocket/core";
-import { prisma } from "@palmpocket/database";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { defineAdminRoute } from "../../_lib/defineAdminRoute";
@@ -23,16 +21,10 @@ const MESSAGES = {
 /** A signed-in staff member changes their own password. */
 export const POST = defineAdminRoute(
   { body: bodySchema },
-  async ({ request, staff, body }) => {
-    // A wrong current password is a guess, so it counts like a sign-in try.
-    const me = await prisma.staffUser.findUniqueOrThrow({
-      where: { id: staff.staffUserId },
-      select: { email: true },
-    });
-    const { allowed } = await checkStaffLoginRateLimit(
-      me.email,
-      getClientIp(request),
-    );
+  async ({ staff, body }) => {
+    // A wrong current password is a guess, so tries are limited, but on
+    // their own count: failed sign-ins must not block this page.
+    const { allowed } = await checkPasswordChangeRateLimit(staff.staffUserId);
     if (!allowed)
       return NextResponse.json(
         {
